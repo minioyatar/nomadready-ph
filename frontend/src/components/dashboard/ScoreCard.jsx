@@ -2,41 +2,21 @@ import { useEffect, useRef, useCallback } from "react";
 
 const CIRC = 2 * Math.PI * 38;
 
-const DATA_DEFAULTS = {
-  overall: 68,
-  destination_name: "Carles, Iloilo",
-  score_label: "Developing NomadReady Destination",
-  explanation:
-    "A scenic coastal municipality with emerging tourism appeal, moderate connectivity, and basic services — promising for digital nomads willing to pioneer off-the-beaten-path living.",
-  categories: [
-    { name: "Internet & Work Readiness",   score: 45,  color: "#F97316" },
-    { name: "Long-Stay Accommodation",     score: 70,  color: "#0D9488" },
-    { name: "Safety & Essential Services", score: 75,  color: "#0D9488" },
-    { name: "Transport & Access",          score: 70,  color: "#0891B2" },
-    { name: "Tourism & Lifestyle Appeal",  score: 100, color: "#059669" },
-  ],
-};
+const CATEGORIES = [
+  { name: "Internet & Work Readiness",   field: "internet_work_score",     color: "#F97316" },
+  { name: "Long-Stay Accommodation",     field: "accommodation_score",     color: "#0D9488" },
+  { name: "Safety & Essential Services", field: "safety_services_score",   color: "#0D9488" },
+  { name: "Transport & Access",          field: "transport_score",         color: "#0891B2" },
+  { name: "Tourism & Lifestyle Appeal",  field: "tourism_lifestyle_score", color: "#059669" },
+];
 
 function resolveData(snapshot) {
-  const s = snapshot || {};
-  const overallRaw = s.overall_score != null ? Number(s.overall_score) : DATA_DEFAULTS.overall;
-  const overall = Number.isFinite(overallRaw) ? Math.max(0, Math.min(100, Math.round(overallRaw))) : DATA_DEFAULTS.overall;
-
-  const rawCats = s.category_scores || {};
-  const categories = [
-    { name: "Internet & Work Readiness",   score: rawCats.internet_work     ?? s.internet_work_score     ?? DATA_DEFAULTS.categories[0].score, color: "#F97316" },
-    { name: "Long-Stay Accommodation",     score: rawCats.accommodation     ?? s.accommodation_score     ?? DATA_DEFAULTS.categories[1].score, color: "#0D9488" },
-    { name: "Safety & Essential Services", score: rawCats.safety_services   ?? s.safety_services_score   ?? DATA_DEFAULTS.categories[2].score, color: "#0D9488" },
-    { name: "Transport & Access",          score: rawCats.transport         ?? s.transport_score         ?? DATA_DEFAULTS.categories[3].score, color: "#0891B2" },
-    { name: "Tourism & Lifestyle Appeal",  score: rawCats.tourism_lifestyle ?? s.tourism_lifestyle_score ?? DATA_DEFAULTS.categories[4].score, color: "#059669" },
-  ].map((c) => ({ ...c, score: Math.max(0, Math.min(100, Math.round(Number(c.score) || 0))) }));
-
   return {
-    overall,
-    destination_name: s.destination_name || DATA_DEFAULTS.destination_name,
-    score_label: s.score_label || DATA_DEFAULTS.score_label,
-    explanation: s.explanation || DATA_DEFAULTS.explanation,
-    categories,
+    overall: Math.round(Number(snapshot.overall_score)),
+    destination_name: snapshot.destination_name,
+    score_label: snapshot.score_label,
+    explanation: `Strongest category: ${snapshot.strongest_category}. Weakest category: ${snapshot.weakest_category}.`,
+    categories: CATEGORIES.map((c) => ({ ...c, score: snapshot[c.field] })),
   };
 }
 
@@ -54,7 +34,7 @@ function animateCounter(el, target, ms) {
 
 // hideOverallScore: when true, suppresses the Overall Score card at the bottom
 // (Dashboard renders it separately in the right column via OverallScoreCard)
-export default function ScoreCard({ snapshot = null, hideOverallScore = false }) {
+export default function ScoreCard({ snapshot, hideOverallScore = false }) {
   const data = resolveData(snapshot);
 
   const arcRef      = useRef(null);
@@ -64,9 +44,6 @@ export default function ScoreCard({ snapshot = null, hideOverallScore = false })
   const badgeRef    = useRef(null);
   const dividerRef  = useRef(null);
   const bkHeadRef   = useRef(null);
-  const trendRef    = useRef(null);
-  const sparkRef    = useRef(null);
-  const sparkDotRef = useRef(null);
   const barRowRefs  = useRef([]);
   const barFillRefs = useRef([]);
   const barScoreRefs= useRef([]);
@@ -88,14 +65,11 @@ export default function ScoreCard({ snapshot = null, hideOverallScore = false })
     const num = numRef.current;
     if (num) { num.style.opacity = "0"; num.style.transform = "scale(0.6)"; num.textContent = "0"; }
 
-    [titleRef, descRef, badgeRef, dividerRef, bkHeadRef, trendRef].forEach((r) => {
+    [titleRef, descRef, badgeRef, dividerRef, bkHeadRef].forEach((r) => {
       if (r.current) r.current.style.opacity = "0";
     });
     if (titleRef.current) titleRef.current.style.transform = "translateX(-8px)";
     if (badgeRef.current) badgeRef.current.style.transform = "translateY(4px)";
-
-    if (sparkRef.current) sparkRef.current.style.strokeDashoffset = "200";
-    if (sparkDotRef.current) sparkDotRef.current.style.opacity = "0";
 
     barRowRefs.current.forEach((r) => {
       if (!r) return;
@@ -162,18 +136,6 @@ export default function ScoreCard({ snapshot = null, hideOverallScore = false })
         }, 80);
       }, 810 + i * 110);
     });
-
-    later(() => {
-      if (trendRef.current) { trendRef.current.style.transition = "opacity 0.5s ease"; trendRef.current.style.opacity = "1"; }
-    }, 1440);
-
-    later(() => {
-      if (sparkRef.current) { sparkRef.current.style.transition = "stroke-dashoffset 1.2s ease"; sparkRef.current.style.strokeDashoffset = "0"; }
-    }, 1520);
-
-    later(() => {
-      if (sparkDotRef.current) { sparkDotRef.current.style.transition = "opacity 0.3s ease"; sparkDotRef.current.style.opacity = "1"; }
-    }, 2760);
   }, [data]);
 
   useEffect(() => { runAnimation(); return clearTimers; }, [runAnimation]);
@@ -250,18 +212,6 @@ export default function ScoreCard({ snapshot = null, hideOverallScore = false })
         }
         @keyframes nrShine { 0%,100%{opacity:0} 40%,60%{opacity:0.7} }
         .nr-bar-score { font-size: 13px; font-weight: 500; color: #1a1a1a; text-align: right; }
-        .nr-trend {
-          margin-top: 1.2rem; padding-top: 1rem; border-top: 1px solid #ece8e2;
-          display: flex; align-items: center; justify-content: space-between;
-        }
-        .nr-trend-label { font-size: 10px; color: #aaa; letter-spacing: 0.07em; text-transform: uppercase; }
-        .nr-trend-val { font-size: 13px; color: #0D9488; font-weight: 500; margin-top: 2px; }
-        .nr-spark-path {
-          fill: none; stroke: #0D9488; stroke-width: 1.5;
-          stroke-linecap: round; stroke-linejoin: round;
-          stroke-dasharray: 200; stroke-dashoffset: 200;
-        }
-        .nr-spark-dot { fill: #0D9488; }
         .nr-replay-btn {
           position: absolute; top: 1rem; right: 1rem;
           background: none; border: 0.5px solid #ddd; border-radius: 8px;
@@ -341,16 +291,6 @@ export default function ScoreCard({ snapshot = null, hideOverallScore = false })
           ))}
         </div>
 
-        <div className="nr-trend" ref={trendRef} style={{ opacity: 0 }}>
-          <div>
-            <div className="nr-trend-label">6-month trend</div>
-            <div className="nr-trend-val">+3 pts projected</div>
-          </div>
-          <svg width="100" height="32" viewBox="0 0 100 32" aria-hidden="true" style={{ overflow: "visible" }}>
-            <path ref={sparkRef} className="nr-spark-path" d="M2,28 L18,26 L34,22 L50,20 L66,16 L82,12 L98,7" />
-            <circle ref={sparkDotRef} className="nr-spark-dot" cx="98" cy="7" r="3" style={{ opacity: 0 }} />
-          </svg>
-        </div>
       </div>
 
       {/* Overall Score card — hidden when Dashboard renders it in the right column */}

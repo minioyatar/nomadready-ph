@@ -88,7 +88,7 @@ export default function AdvisorPanel({ snapshot, onGenerate, generating, aiData 
               variant="accent"
               icon={!generating ? <SparkleIcon /> : null}
             >
-              {generating ? 'Generating' : aiData ? 'Regenerate' : 'Generate AI Recommendations'}
+              {generating ? 'Generating' : aiData ? 'Refresh Recommendations' : 'Generate AI Recommendations'}
             </Button>
           </div>
         </div>

@@ -1,10 +1,5 @@
 import { useEffect, useRef } from 'react';
 
-const DEFAULT_METRICS = [
-  { label: 'Verified work spots', value: 12,   suffix: 'cafes',  icon: 'wifi' },
-  { label: 'Long-stay places',    value: 8,    suffix: 'spots',  icon: 'home' },
-];
-
 const ICONS = {
   wifi: (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
@@ -54,7 +49,7 @@ function animateCounter(el, target, ms) {
 }
 
 export default function KeyMetricsCard({ metrics = [], loading = false }) {
-  const items = (metrics.length ? metrics : DEFAULT_METRICS).map((m, i) => ({
+  const items = metrics.map((m, i) => ({
     icon: m.icon || Object.keys(ICONS)[i % 4],
     ...m,
   }));
