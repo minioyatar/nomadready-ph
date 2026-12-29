@@ -1,5 +1,3 @@
-import React from 'react';
-
 const PRIORITY_TONES = {
   high:   { bg: 'var(--red-light)',    color: 'var(--red-mid)',    label: 'High priority' },
   medium: { bg: 'var(--orange-light)', color: 'var(--orange-dark)', label: 'Medium priority' },

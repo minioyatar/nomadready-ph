@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import ScoreCard, { ScoreCardSummary } from "../components/dashboard/ScoreCard";
 import TopGapsCard from "../components/dashboard/TopGapsCard";
 import KeyMetricsCard from "../components/dashboard/KeyMetricsCard";

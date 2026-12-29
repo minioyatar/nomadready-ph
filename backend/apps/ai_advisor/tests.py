@@ -68,4 +68,3 @@ class AIAdvisorAPITest(TestCase):
                 self.assertIn("affected_category", rec)
                 self.assertIn("reason", rec)
                 self.assertIn("suggested_next_step", rec)
-from django.test import TestCase

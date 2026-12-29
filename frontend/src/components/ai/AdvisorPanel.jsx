@@ -1,4 +1,3 @@
-import React from 'react';
 import Card from '../ui/Card';
 import Button from '../ui/Button';
 import { formatScore } from '../../lib/formatters';
@@ -131,17 +130,6 @@ export default function AdvisorPanel({ snapshot, onGenerate, generating, aiData 
           )}
         </Card>
       </div>
-    </div>
-  );
-}
-
-function MetricRow({ label, value }) {
-  return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-      <span style={{ fontSize: 13, color: 'var(--text-muted)', fontWeight: 600 }}>{label}</span>
-      <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 16, color: 'var(--text-dark)' }}>
-        {value ?? '—'}
-      </span>
     </div>
   );
 }

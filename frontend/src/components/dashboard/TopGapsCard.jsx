@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const SEVERITY_COLORS = [
   { bg: "#fef0ea", color: "#D85A30", dot: "#D85A30" },

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 
 const DEFAULT_METRICS = [
   { label: 'Verified work spots', value: 12,   suffix: 'cafes',  icon: 'wifi' },
