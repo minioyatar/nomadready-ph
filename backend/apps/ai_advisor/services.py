@@ -1,33 +1,63 @@
-"""OpenAI advisor service - placeholder implementation.
+"""OpenAI advisor service.
 
-For the MVP the function returns a deterministic structure that can be
-mocked in tests.  The real OpenAI integration will be added later.
+Explains an existing ``ScoreSnapshot`` and recommends LGU actions. It never
+calculates a numeric score. AI results are saved per snapshot and reused, so a
+snapshot is sent to the model at most once; recalculating the score creates a
+new snapshot and therefore fresh advice. When the model is unavailable, a
+deterministic placeholder of the same shape is returned and is not saved.
 """
 
 from typing import Dict, Any
 import json
+import logging
 import re
-from openai import OpenAI
+
 from django.conf import settings
+from django.db import transaction
+from openai import BadRequestError, OpenAI
+
 from apps.destinations.models import Destination
-from apps.scoring.models import ScoreSnapshot
 from apps.listings.models import Listing
+from apps.scoring.models import ScoreSnapshot
+from apps.scoring.services import calculate_destination_score
+from .models import AIRecommendation
+
+logger = logging.getLogger(__name__)
+
+RECOMMENDATION_COUNT = 3
+REQUEST_TIMEOUT_SECONDS = 20
+OPENAI_DEFAULT_MODEL = "gpt-4o-mini"
+CUSTOM_SERVER_DEFAULT_MODEL = "llama2"
 
 
 def _get_client():
-    """Return an OpenAI client or ``None`` when no URL is configured.
+    """Return an OpenAI client, or ``None`` when no provider is configured.
 
-    The ``OPENAI_API_URL`` may be provided without the ``/v1`` suffix - the
-    OpenAI client expects the full API base, so we append it when missing.
+    ``OPENAI_API_KEY`` alone uses the hosted OpenAI API. ``OPENAI_API_URL``
+    points at an OpenAI-compatible server (e.g. Ollama) instead, which may not
+    need a key; its ``/v1`` suffix is added when missing.
     """
-    key = settings.OPENAI_API_KEY or "dummy"
-    base = getattr(settings, "OPENAI_API_URL", "")
-    if not base:
+    key = settings.OPENAI_API_KEY.strip()
+    base = settings.OPENAI_API_URL.strip().rstrip("/")
+    if not key and not base:
         return None
-    # Ensure the URL ends with ``/v1`` for OpenAI‑compatible servers.
-    if not base.rstrip("/").endswith("/v1"):
-        base = base.rstrip("/") + "/v1"
-    return OpenAI(api_key=key, base_url=base)
+    # Fail over to the placeholder quickly rather than leaving the page loading.
+    options = {"timeout": REQUEST_TIMEOUT_SECONDS, "max_retries": 0}
+    if base:
+        if not base.endswith("/v1"):
+            base += "/v1"
+        options["base_url"] = base
+    return OpenAI(api_key=key or "dummy", **options)
+
+
+def _get_model_name() -> str:
+    """Return the configured model, or the default for the active provider."""
+    configured = settings.OPENAI_MODEL.strip()
+    if configured:
+        return configured
+    if settings.OPENAI_API_URL.strip():
+        return CUSTOM_SERVER_DEFAULT_MODEL
+    return OPENAI_DEFAULT_MODEL
 
 
 def _build_prompt(destination: Destination, snapshot: ScoreSnapshot) -> str:
@@ -70,7 +100,7 @@ def _build_prompt(destination: Destination, snapshot: ScoreSnapshot) -> str:
         "Provide exactly three items in recommendations.\n\n"
         f"Required JSON schema:\n{schema}\n\n"
         f"Destination: {destination.name}\n"
-        f"Score: {snapshot.overall_score} ({snapshot.score_label})\n"
+        f"Score: {round(snapshot.overall_score)} ({snapshot.score_label})\n"
         f"Category scores: Internet & Work: {snapshot.internet_work_score}, "
         f"Accommodation: {snapshot.accommodation_score}, Safety: {snapshot.safety_services_score}, "
         f"Transport: {snapshot.transport_score}, Tourism: {snapshot.tourism_lifestyle_score}\n"
@@ -152,7 +182,8 @@ def _placeholder_advice(destination: Destination, snapshot) -> Dict[str, Any]:
     covered: set[str] = set()
     recommendations: list[Dict[str, Any]] = []
     for gap in getattr(snapshot, "top_gaps", []):
-        clean_name = gap.split(" low (")[0].strip()
+        # Scoring writes "Long\u2011Stay" with a non-breaking hyphen.
+        clean_name = gap.split(" low (")[0].strip().replace("\u2011", "-")
         covered.add(clean_name)
         recommendations.append({
             "title": f"Strengthen {clean_name}",
@@ -177,7 +208,7 @@ def _placeholder_advice(destination: Destination, snapshot) -> Dict[str, Any]:
             covered.add(preset["affected_category"])
 
     summary = (
-        f"{destination.name} has an overall readiness score of {snapshot.overall_score} "
+        f"{destination.name} has an overall readiness score of {round(snapshot.overall_score)} "
         f"({snapshot.score_label}). "
         f"The destination excels in {snapshot.strongest_category or 'Tourism & Lifestyle Appeal'} "
         f"but requires targeted investment in "
@@ -210,119 +241,174 @@ def _extract_json_block(text: str) -> str:
     return text
 
 
-def _coerce_advice(data: Dict[str, Any], destination: Destination) -> Dict[str, Any]:
-    """Normalize a parsed JSON object into the expected shape, filling gaps.
+def _text(value: Any) -> str:
+    """Return a stripped string, or an empty string for any other type."""
+    return value.strip() if isinstance(value, str) else ""
 
-    Handles missing keys, wrong types, or malformed recommendation entries
-    without raising, so a partially-correct LLM response still produces a
-    usable result instead of falling all the way back to the placeholder.
+
+def _text_list(value: Any) -> list[str]:
+    """Return the non-empty strings in ``value``; a bare string becomes a list."""
+    items = value if isinstance(value, list) else [value]
+    return [text for text in map(_text, items) if text]
+
+
+def _coerce_advice(data: Dict[str, Any], placeholder: Dict[str, Any]) -> Dict[str, Any] | None:
+    """Normalize a parsed model response into the documented shape.
+
+    Incomplete recommendations are dropped, unknown priorities become
+    ``medium``, and ``placeholder`` fills whatever is missing so there are
+    always exactly three recommendations. Returns ``None`` when the response
+    holds no usable recommendation at all.
     """
-    summary = data.get("summary") or ""
-    strengths = data.get("strengths") or []
-    weaknesses = data.get("weaknesses") or []
-    raw_recs = data.get("recommendations") or []
-
+    raw_recs = data.get("recommendations")
     recommendations = []
-    for rec in raw_recs:
+    for rec in raw_recs if isinstance(raw_recs, list) else []:
         if not isinstance(rec, dict):
             continue
-        recommendations.append({
-            "title": rec.get("title", ""),
-            "affected_category": rec.get("affected_category", ""),
-            "priority": rec.get("priority", "medium"),
-            "reason": rec.get("reason", ""),
-            "suggested_next_step": rec.get("suggested_next_step", ""),
-        })
+        clean = {
+            "title": _text(rec.get("title"))[:255],
+            "affected_category": _text(rec.get("affected_category"))[:100],
+            "reason": _text(rec.get("reason")),
+            "suggested_next_step": _text(rec.get("suggested_next_step")),
+        }
+        if not all(clean.values()):
+            continue
+        priority = _text(rec.get("priority")).lower()
+        clean["priority"] = priority if priority in AIRecommendation.Priority.values else "medium"
+        recommendations.append(clean)
 
+    if not recommendations:
+        return None
+
+    # Prefer padding from categories the model did not already cover.
+    covered = {rec["affected_category"].lower() for rec in recommendations}
+    padding = sorted(
+        placeholder["recommendations"],
+        key=lambda rec: rec["affected_category"].lower() in covered,
+    )
     return {
-        "summary": summary or f"{destination.name} readiness summary unavailable.",
-        "strengths": strengths if isinstance(strengths, list) else [str(strengths)],
-        "weaknesses": weaknesses if isinstance(weaknesses, list) else [str(weaknesses)],
-        "recommendations": recommendations,
+        "summary": _text(data.get("summary")) or placeholder["summary"],
+        "strengths": _text_list(data.get("strengths")) or placeholder["strengths"],
+        "weaknesses": _text_list(data.get("weaknesses")) or placeholder["weaknesses"],
+        "recommendations": (recommendations + padding)[:RECOMMENDATION_COUNT],
     }
 
 
-def generate_readiness_advice(destination_id: int, score_snapshot_id: int = None) -> Dict[str, Any]:
-    """Generate AI readiness advice for a destination.
+def _load_saved_advice(snapshot: ScoreSnapshot) -> Dict[str, Any] | None:
+    """Return previously saved AI advice for ``snapshot``, if there is any.
 
-    The function fetches the most recent ``ScoreSnapshot`` for the
-    destination, builds a prompt, calls OpenAI, and parses the JSON
-    response into a dictionary. If the OpenAI client is unavailable or an
-    error occurs, a deterministic placeholder based on the snapshot is
-    returned.
+    Rows without ``advice_context`` (e.g. from ``seed_ai_recommendations``)
+    are not model output and are ignored.
+    """
+    rows = list(
+        AIRecommendation.objects.filter(
+            score_snapshot=snapshot, advice_context__has_key="summary"
+        ).order_by("id")[:RECOMMENDATION_COUNT]
+    )
+    if len(rows) < RECOMMENDATION_COUNT:
+        return None
+    return {
+        **rows[0].advice_context,
+        "recommendations": [
+            {
+                "title": row.title,
+                "affected_category": row.affected_category,
+                "priority": row.priority,
+                "reason": row.reason,
+                "suggested_next_step": row.recommendation,
+            }
+            for row in rows
+        ],
+    }
+
+
+def _save_advice(snapshot: ScoreSnapshot, advice: Dict[str, Any]) -> Dict[str, Any]:
+    """Save AI advice for ``snapshot`` and return the advice now on record.
+
+    The row lock means that when two requests race, both return the same advice.
+    """
+    context = {key: advice[key] for key in ("summary", "strengths", "weaknesses")}
+    with transaction.atomic():
+        ScoreSnapshot.objects.select_for_update().get(pk=snapshot.pk)
+        saved = _load_saved_advice(snapshot)
+        if saved:
+            return saved
+        for rec in advice["recommendations"]:
+            AIRecommendation.objects.create(
+                destination_id=snapshot.destination_id,
+                score_snapshot=snapshot,
+                title=rec["title"],
+                affected_category=rec["affected_category"],
+                recommendation=rec["suggested_next_step"],
+                priority=rec["priority"],
+                reason=rec["reason"],
+                advice_context=context,
+            )
+    return advice
+
+
+def _request_advice(client: OpenAI, prompt: str) -> Dict[str, Any]:
+    """Call the model and return its parsed JSON object.
+
+    Raises on connection errors and on responses that are not a JSON object.
+    """
+    request_kwargs = dict(
+        model=_get_model_name(),
+        messages=[
+            {"role": "system", "content": "You are a helpful LGU advisor. Always respond with valid JSON only."},
+            {"role": "user", "content": prompt},
+        ],
+        temperature=0.2,
+        max_tokens=800,
+    )
+    try:
+        response = client.chat.completions.create(
+            response_format={"type": "json_object"}, **request_kwargs
+        )
+    except BadRequestError:
+        # Some OpenAI-compatible servers reject the response_format argument.
+        response = client.chat.completions.create(**request_kwargs)
+
+    content = response.choices[0].message.content or ""
+    parsed = json.loads(_extract_json_block(content))
+    if not isinstance(parsed, dict):
+        raise ValueError("Model response is not a JSON object")
+    return parsed
+
+
+def generate_readiness_advice(destination_id: int, score_snapshot_id: int | None = None) -> Dict[str, Any]:
+    """Return readiness advice for a destination's score snapshot.
+
+    Uses the given snapshot, or the latest one (scoring the destination first
+    if it has none). Saved AI advice is reused; otherwise the model is called
+    and its result saved. Any model failure returns the placeholder instead.
     """
     destination = Destination.objects.get(pk=destination_id)
+    snapshots = ScoreSnapshot.objects.filter(destination=destination)
     if score_snapshot_id is not None:
-        try:
-            snapshot = ScoreSnapshot.objects.get(pk=score_snapshot_id)
-        except ScoreSnapshot.DoesNotExist:
-            # Propagate error if specific snapshot missing
-            raise
+        snapshot = snapshots.get(pk=score_snapshot_id)
     else:
-        try:
-            snapshot = ScoreSnapshot.objects.filter(destination=destination).latest("created_at")
-        except ScoreSnapshot.DoesNotExist:
-            # Provide minimal snapshot for placeholder
-            snapshot = type("Dummy", (), {
-                "overall_score": 0,
-                "score_label": "Not Yet NomadReady",
-                "internet_work_score": 0,
-                "accommodation_score": 0,
-                "safety_services_score": 0,
-                "transport_score": 0,
-                "tourism_lifestyle_score": 0,
-                "strongest_category": "",
-                "weakest_category": "",
-                "top_gaps": [],
-            })()
+        snapshot = snapshots.order_by("-created_at").first() or calculate_destination_score(destination.id)
 
-    prompt = _build_prompt(destination, snapshot)
-    client = _get_client()
-    if client is None:
-        # Return a deterministic placeholder that reflects the actual data.
-        return _placeholder_advice(destination, snapshot)
+    saved = _load_saved_advice(snapshot)
+    if saved:
+        return saved
 
-    # Choose a model that works with local Ollama servers. Allow override via env.
-    model_name = getattr(settings, "OPENAI_MODEL", "").strip() or "llama2"
-
+    placeholder = _placeholder_advice(destination, snapshot)
     try:
-        request_kwargs = dict(
-            model=model_name,
-            messages=[
-                {"role": "system", "content": "You are a helpful LGU advisor. Always respond with valid JSON only."},
-                {"role": "user", "content": prompt},
-            ],
-            temperature=0.2,
-            max_tokens=800,
+        client = _get_client()
+        if client is None:
+            return placeholder
+        logger.info("AI advice request: destination=%s snapshot=%s", destination.id, snapshot.id)
+        advice = _coerce_advice(
+            _request_advice(client, _build_prompt(destination, snapshot)), placeholder
         )
+    except Exception:
+        # The demo must keep working whatever the provider does.
+        logger.exception("AI advice request failed: snapshot=%s", snapshot.id)
+        return placeholder
 
-        # Use strict JSON mode when the backend supports it (real OpenAI, vLLM,
-        # newer Ollama, etc). Some OpenAI-compatible servers reject the
-        # response_format kwarg outright, so fall back to a plain completion
-        # if the structured request errors.
-        try:
-            response = client.chat.completions.create(
-                response_format={"type": "json_object"}, **request_kwargs
-            )
-        except Exception:
-            response = client.chat.completions.create(**request_kwargs)
-
-        content = response.choices[0].message.content or ""
-
-        try:
-            parsed = json.loads(content)
-        except Exception:
-            try:
-                parsed = json.loads(_extract_json_block(content))
-            except Exception:
-                # Could not recover valid JSON from the response at all.
-                return _placeholder_advice(destination, snapshot)
-
-        if not isinstance(parsed, dict):
-            return _placeholder_advice(destination, snapshot)
-
-        return _coerce_advice(parsed, destination)
-
-    except Exception:  # pragma: no cover – any connection error falls back
-        # If the LLM server is unreachable, return the deterministic placeholder.
-        return _placeholder_advice(destination, snapshot)
+    if advice is None:
+        logger.warning("AI response had no usable recommendations: snapshot=%s", snapshot.id)
+        return placeholder
+    return _save_advice(snapshot, advice)

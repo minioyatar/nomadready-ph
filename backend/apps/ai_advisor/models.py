@@ -20,6 +20,9 @@ class AIRecommendation(models.Model):
     recommendation = models.TextField()
     priority = models.CharField(max_length=10, choices=Priority.choices)
     reason = models.TextField()
+    # Summary, strengths and weaknesses generated together with this
+    # recommendation, so saved advice can be returned in full.
+    advice_context = models.JSONField(default=dict, blank=True)
     generated_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

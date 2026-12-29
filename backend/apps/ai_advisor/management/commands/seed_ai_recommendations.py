@@ -27,10 +27,10 @@ class Command(BaseCommand):
         advice = generate_readiness_advice(destination.id, snapshot.id)
         for rec in advice["recommendations"]:
             AIRecommendation.objects.update_or_create(
-                destination=destination,
+                score_snapshot=snapshot,
                 title=rec["title"],
                 defaults={
-                    "score_snapshot": snapshot,
+                    "destination": destination,
                     "affected_category": rec["affected_category"],
                     "priority": rec["priority"],
                     "recommendation": rec["suggested_next_step"],

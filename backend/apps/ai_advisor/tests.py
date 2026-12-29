@@ -1,12 +1,23 @@
 """Tests for the AI Advisor API endpoint."""
 
-from django.test import TestCase
-from django.urls import reverse
-from django.core.management import call_command
-from apps.destinations.models import Destination
+from unittest import mock
 import json
 
+from django.core.management import call_command
+from django.test import SimpleTestCase, TestCase, override_settings
+from django.urls import reverse
+from openai import OpenAIError
 
+from apps.ai_advisor import services
+from apps.ai_advisor.models import AIRecommendation
+from apps.destinations.models import Destination
+from apps.scoring.models import ScoreSnapshot
+from apps.scoring.services import calculate_destination_score
+
+NO_PROVIDER = {"OPENAI_API_KEY": "", "OPENAI_API_URL": "", "OPENAI_MODEL": ""}
+
+
+@override_settings(**NO_PROVIDER)
 class AIAdvisorAPITest(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -68,3 +79,142 @@ class AIAdvisorAPITest(TestCase):
                 self.assertIn("affected_category", rec)
                 self.assertIn("reason", rec)
                 self.assertIn("suggested_next_step", rec)
+
+
+def _rec(title="Verify cafes", **overrides):
+    return {
+        "title": title,
+        "affected_category": "Internet & Work Readiness",
+        "priority": "high",
+        "reason": "Few verified work spots.",
+        "suggested_next_step": "Survey cafes.",
+        **overrides,
+    }
+
+
+class AIAdvisorModelResponseTest(TestCase):
+    """Behaviour when a model is configured, using a fake client."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_demo_data", verbosity=0)
+        cls.destination = Destination.objects.get(name="Carles")
+
+    def setUp(self):
+        self.client_mock = mock.Mock()
+        patcher = mock.patch.object(services, "_get_client", return_value=self.client_mock)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    @property
+    def create(self):
+        return self.client_mock.chat.completions.create
+
+    def _reply(self, content):
+        if not isinstance(content, str):
+            content = json.dumps(content)
+        self.create.return_value.choices = [mock.Mock(message=mock.Mock(content=content))]
+
+    def _reply_recs(self, recs):
+        self._reply({"summary": "AI summary", "strengths": ["S"], "weaknesses": ["W"], "recommendations": recs})
+
+    def _post(self):
+        response = self.client.post(
+            reverse("ai-advisor-generate"),
+            {"destination_id": self.destination.id},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        return response.json()
+
+    def test_always_three_recommendations(self):
+        for count in (1, 2, 3, 5):
+            with self.subTest(count=count):
+                calculate_destination_score(self.destination.id)  # new snapshot, no saved advice
+                self._reply_recs([_rec(f"AI {i}") for i in range(count)])
+                recs = self._post()["recommendations"]
+                self.assertEqual(len(recs), 3)
+                expected = [f"AI {i}" for i in range(min(count, 3))]
+                self.assertEqual([r["title"] for r in recs][: len(expected)], expected)
+
+    def test_priority_is_normalized(self):
+        self._reply_recs([_rec("a", priority="HIGH"), _rec("b", priority="URGENT"), _rec("c", priority=None)])
+        self.assertEqual([r["priority"] for r in self._post()["recommendations"]], ["high", "medium", "medium"])
+
+    def test_malformed_recommendations_are_dropped(self):
+        self._reply_recs(["text", {"title": "only a title"}, _rec("good")])
+        recs = self._post()["recommendations"]
+        self.assertEqual(recs[0]["title"], "good")
+        self.assertEqual(len(recs), 3)
+        self.assertTrue(all(all(r.values()) for r in recs))
+
+    def test_advice_is_saved_and_reused(self):
+        self._reply_recs([_rec(f"AI {i}") for i in range(3)])
+        first = self._post()
+        self.assertEqual(first["summary"], "AI summary")
+        self.assertEqual(self._post(), first)
+        self.assertEqual(self.create.call_count, 1)
+        self.assertEqual(AIRecommendation.objects.count(), 3)
+
+    def test_recalculating_score_requests_fresh_advice(self):
+        self._reply_recs([_rec(f"AI {i}") for i in range(3)])
+        self._post()
+        calculate_destination_score(self.destination.id)
+        self._post()
+        self.assertEqual(self.create.call_count, 2)
+
+    def test_failures_return_unsaved_placeholder(self):
+        cases = {
+            "not json": "sorry, no",
+            "json list": "[1, 2]",
+            "no recommendations": {"summary": "x", "recommendations": []},
+            "wrong type": {"recommendations": 5},
+        }
+        for name, content in cases.items():
+            with self.subTest(name), self.assertLogs(services.logger, "WARNING"):
+                self._reply(content)
+                self.assertEqual(len(self._post()["recommendations"]), 3)
+        self.create.side_effect = OpenAIError("down")
+        with self.assertLogs(services.logger, "ERROR"):
+            self.assertEqual(len(self._post()["recommendations"]), 3)
+        self.assertFalse(AIRecommendation.objects.exists())
+
+    def test_seeded_rows_are_not_treated_as_saved_advice(self):
+        self._reply_recs([])
+        calculate_destination_score(self.destination.id)
+        with self.assertLogs(services.logger, "WARNING"):
+            call_command("seed_ai_recommendations", verbosity=0)
+        self.assertEqual(AIRecommendation.objects.count(), 3)
+        self._reply_recs([_rec(f"AI {i}") for i in range(3)])
+        self.assertEqual(self._post()["summary"], "AI summary")
+
+    def test_advice_never_changes_the_score(self):
+        self._reply({"overall_score": 99, "recommendations": [_rec()]})
+        self.assertNotIn("overall_score", self._post())
+        self.assertEqual(ScoreSnapshot.objects.get().overall_score, 68)
+
+    def test_snapshot_must_belong_to_destination(self):
+        other = Destination.objects.create(name="Other", province="P", municipality="M")
+        snapshot = calculate_destination_score(self.destination.id)
+        with self.assertRaises(ScoreSnapshot.DoesNotExist):
+            services.generate_readiness_advice(other.id, snapshot.id)
+
+
+class AIProviderSettingsTest(SimpleTestCase):
+    @override_settings(**NO_PROVIDER)
+    def test_no_provider(self):
+        self.assertIsNone(services._get_client())
+
+    @override_settings(OPENAI_API_KEY="test-key", OPENAI_API_URL="", OPENAI_MODEL="")
+    def test_key_only_uses_hosted_openai(self):
+        self.assertEqual(services._get_client().base_url.host, "api.openai.com")
+        self.assertEqual(services._get_model_name(), "gpt-4o-mini")
+
+    @override_settings(OPENAI_API_KEY="", OPENAI_API_URL="http://ollama:11434/", OPENAI_MODEL="")
+    def test_custom_server(self):
+        self.assertEqual(str(services._get_client().base_url), "http://ollama:11434/v1/")
+        self.assertEqual(services._get_model_name(), "llama2")
+
+    @override_settings(OPENAI_API_KEY="k", OPENAI_API_URL="", OPENAI_MODEL="custom")
+    def test_model_override(self):
+        self.assertEqual(services._get_model_name(), "custom")
