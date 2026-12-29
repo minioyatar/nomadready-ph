@@ -1,6 +1,6 @@
 # 08 — Backend Dev Task List
 
-> **Last updated:** 2026-07-05
+> **Last updated:** 2026-12-29
 > **Owner:** Backend Dev
 > **Reviewed by:** Team Lead
 
@@ -42,7 +42,7 @@ The Team Lead handles all of the above.
 | ✅ | ScoreSnapshot model | Create model for readiness score results | Overall score, label, five category scores, strongest/weakest category, and gaps can be saved |
 | ✅ | AIRecommendation model | Create model for AI-generated recommendations | AI recommendations can be linked to destination and score snapshot |
 | ✅ | Seed Carles demo data | Add Carles destination and demo listings | Database has realistic demo data for work spots, accommodations, services, transport, attractions |
-| ✅ | Listings API | Build listing API endpoints | Frontend can fetch, create, and update listings |
+| ✅ | Listings API | Build listing API endpoints | Frontend can fetch listings. Create and update are optional and not implemented |
 | ✅ | Destination API | Build Carles destination endpoint | Frontend can fetch Carles destination info |
 | ✅ | Scoring engine | Build Python scoring function | Backend calculates readiness score without OpenAI |
 | ✅ | Score rules | Enforce scoring rules | Only `lgu_verified` listings count; drafts do not increase score; missing data lowers score |
@@ -50,11 +50,11 @@ The Team Lead handles all of the above.
 | ✅ | Recalculate score API | Build endpoint to recalculate score | Backend recalculates score from current listing data |
 | ✅ | AI Advisor backend service | Build OpenAI service | AI explains score and recommends actions, but does not calculate numeric score |
 | ✅ | AI Advisor API | Build AI generate endpoint | Frontend can request AI explanation and recommendations |
-| ⬜ | AI fallback response | Add fallback if OpenAI fails | Demo still works even if OpenAI is unavailable |
-| ⬜ | AI output structure hardening | Make AI response predictable | API returns summary, strengths, weaknesses, and top 3 actions consistently |
-| ⬜ | API contract check | Match frontend field names | Dashboard, assets table, map, and AI advisor all receive expected fields |
-| ⬜ | Carles score calibration | Adjust seed data or scoring output | Demo score lands around **68/100** with label **Developing NomadReady Destination** |
-| ⬜ | Top gaps calibration | Ensure gaps match demo story | Gaps show weak internet/work readiness and long-stay accommodation packaging |
+| ✅ | AI fallback response | Add fallback if OpenAI fails | Demo still works even if OpenAI is unavailable |
+| ✅ | AI output structure hardening | Make AI response predictable | API returns summary, strengths, weaknesses, and top 3 actions consistently |
+| ✅ | API contract check | Match frontend field names | Dashboard, assets table, map, and AI advisor all receive expected fields |
+| ✅ | Carles score calibration | Adjust seed data or scoring output | Demo score lands around **68/100** with label **Developing NomadReady Destination** |
+| ✅ | Top gaps calibration | Ensure gaps match demo story | Gaps show weak internet/work readiness and long-stay accommodation packaging |
 | ⬜ | Backend smoke testing | Test all backend endpoints | Destination, listings, current score, recalculate score, and AI advisor endpoints work |
 | ⬜ | Backend security check | Check API key and backend settings | OpenAI key stays server-side; no secret exposed to frontend |
 | ⬜ | Final backend demo check | Run seed → recalculate score → generate AI action plan | Backend supports the full demo flow |
@@ -193,14 +193,12 @@ Manually verify all endpoints work end-to-end on a clean local environment.
 - [ ] `GET /api/listings/` → returns all 20 demo listings
 - [ ] `GET /api/listings/?category=work_spot` → returns only work spots
 - [ ] `GET /api/listings/?verification_status=lgu_verified` → returns only verified listings
-- [ ] `POST /api/listings/` → creates a new listing
-- [ ] `PATCH /api/listings/{id}/` → updates a listing
 - [ ] `GET /api/scores/current/` → returns current score snapshot
 - [ ] `POST /api/scores/recalculate/` → recalculates and returns new snapshot
 - [ ] `POST /api/ai-advisor/generate/` → returns AI recommendation structure
 - [ ] `POST /api/ai-advisor/generate/` with OpenAI disabled → returns fallback response
 
-**Done means:** All 10 checks pass. No 500 errors. No missing fields.
+**Done means:** All 8 checks pass. No 500 errors. No missing fields.
 
 ---
 

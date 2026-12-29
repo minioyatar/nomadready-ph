@@ -1,6 +1,6 @@
 # 06 — Demo Script
 
-> **Last updated:** 2026-07-12
+> **Last updated:** 2026-12-29
 > **Updated by:** Team Lead
 > **Reason:** Updated to reflect actual score story from calibrated seed data. All values confirmed by scoring engine simulation.
 
@@ -91,7 +91,7 @@ Follow this exact sequence during the live demo.
 1. Click "Map View" in the navigation
 2. Map loads centered on Carles, Iloilo — all listing pins visible
 3. Point to the cluster of pins in the town center (services, work spots)
-4. Click any pin — popup shows listing name, category, and address
+4. Click any pin — popup shows listing name, category, type, and verification status
 5. Point to the pins for Gigantes Islands (further offshore)
 6. Refer to the map legend — color-coded by category
 
@@ -139,6 +139,7 @@ If the demo environment fails:
 | Failure | Fallback |
 |---|---|
 | Docker not running | Use screenshots — see `docs/screenshots/` (to be added before demo) |
+| Backend unreachable | Every screen shows an error, never sample numbers — run `docker compose up -d`, or use screenshots |
 | OpenAI API fails | AI Advisor falls back to structured placeholder response — demo still works |
 | Database empty | Run `docker compose exec backend python manage.py seed_demo_data` |
 | Score shows 0 | Run `POST /api/scores/recalculate/` via curl or Postman |
