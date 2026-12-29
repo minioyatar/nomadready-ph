@@ -6,14 +6,7 @@ const SEVERITY_COLORS = [
   { bg: "#eeedfe", color: "#534AB7", dot: "#7F77DD" },
 ];
 
-const DEFAULT_GAPS = [
-  "Limited fiber internet coverage in key barangays",
-  "Insufficient long-stay accommodation options",
-  "No verified co-working spaces registered",
-];
-
-export default function TopGapsCard({ topGaps = [] }) {
-  const gaps = topGaps.length ? topGaps : DEFAULT_GAPS;
+export default function TopGapsCard({ topGaps: gaps = [] }) {
   const [expanded, setExpanded] = useState(null);
   const [dismissed, setDismissed] = useState([]);
 
