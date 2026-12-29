@@ -2,9 +2,9 @@
 
 > This document describes the monorepo structure, how Claude Code should be used on this project, and which Claude Code skills to invoke for each feature branch.
 >
-> **Last updated:** 2026-07-15
+> **Last updated:** 2026-12-29
 > **Updated by:** Team Lead (Claude)
-> **Reason:** PR #12 merged — demo polish complete. Score story confirmed (68/100, Developing NomadReady). AI fallback hardened. Recommendation cards rendering. 25/25 tests pass. Next: feature/cicd-deployment (on hold) or demo prep.
+> **Reason:** Replaced outdated task and sprint sections with the current branch status.
 
 ---
 
@@ -97,68 +97,32 @@ Prompt Claude → Build Randomly → Debug Chaos
 | Task F1 | Dashboard Screen | `feature/dashboard-overview` | Frontend |
 | Task B1 | AI Advisor Service | `feature/ai-readiness-advisor-backend` | Backend |
 | Task B2 | AI Advisor API Endpoint | `feature/ai-readiness-advisor-backend` | Backend |
+| Task F2 | Assets Table Screen (PR #5) | `feature/assets-table-ui` | Frontend |
+| Task F3 | Map View Screen (PR #6) | `feature/map-view` | Frontend |
+| Task F4 | AI Advisor UI Screen (PR #7) | `feature/ai-readiness-advisor-ui` | Frontend |
+| Task P1 | Demo Polish (PR #12) | `feature/demo-polish` | Both + Team Lead |
+| — | Coastal UI refresh (PR #13) | `feature/ui-refresh-dashboard` | Frontend |
 
-### 🔄 In Progress — Frontend Track
+### 🔄 Awaiting Review — merge in this order
 
-| Task ID | Task | Branch | PR | Status | Blocker |
-|---|---|---|---|---|---|
-| Task F2 | Assets Table Screen | `feature/assets-table-ui` | #5 | Almost done | Category filter values still plural — must use `work_spot`, `accommodation`, `service`, `attraction` |
-| Task F3 | Map View Screen | `feature/map-view` | #6 | Almost done | 3 fixes: MapView animation → Tailwind class toggle, CSS contrast tokens, focus-visible style |
-| Task F4 | AI Advisor UI Screen | `feature/ai-readiness-advisor-ui` | #7 | Blocked | Merge conflicts; needs rebase on main after PR #5 and #6 merge, then wire real API |
+Each branch is built on the one before it.
 
-### ❌ Not Started
+| Order | Branch | What it does |
+|---|---|---|
+| 1 | `fix/ci-lint-baseline` | Clears the Ruff and ESLint failures that block CI |
+| 2 | `feature/ai-advisor-hardening` | Tasks B4 and B5; saves and reuses AI advice |
+| 3 | `feature/demo-data-integrity` | Shows AI advice on the dashboard; replaces mock data with error states |
+| 4 | `docs/sync-with-implementation` | Brings the docs in line with the code |
 
-| Task ID | Task | Branch | Owner | Starts After |
-|---|---|---|---|---|
-| Task B3 | CI/CD Backend | `feature/cicd-deployment` | Backend | PR #7 merged — **Team Lead handles, not backend dev** |
-| Task F5 | CI/CD Frontend | `feature/cicd-deployment` | Frontend | PR #7 merged |
-| Task B4 | AI Fallback Response | `feature/demo-polish` | Backend | PR #7 merged |
-| Task B5 | AI Output Structure Hardening | `feature/demo-polish` | Backend | PR #7 merged |
-| Task B6 | API Contract Check | `feature/demo-polish` | Both | PR #7 merged |
-| Task B7 | Carles Score Calibration | `feature/demo-polish` | Backend | PR #7 merged |
-| Task B8 | Top Gaps Calibration | `feature/demo-polish` | Backend | PR #7 merged |
-| Task B9 | Backend Smoke Testing | `feature/demo-polish` | Backend | PR #7 merged |
-| Task B10 | Backend Security Check | `feature/demo-polish` | Backend | PR #7 merged |
-| Task B11 | Final Backend Demo Check | `feature/demo-polish` | Backend | All demo-polish tasks done |
-| Task P1 | Demo Polish & Integration | `feature/demo-polish` | Both + Team Lead | CI/CD merged |
+### ⏸ Open
 
-> Full backend task details with acceptance criteria: see `docs/08-backend-tasks.md`
-
----
-
-## Remaining Work — In Correct Order
-
-### Immediate Sprint — Finish Open PRs
-
-| Order | Owner | Task | Branch/PR | Output |
-|---|---|---|---|---|
-| 1 | Frontend | Fix assets category filter values | PR #5 | `/assets` done |
-| 2 | Team Lead | Review and merge PR #5 | PR #5 | main updated |
-| 3 | Frontend | Fix map animation, contrast, focus | PR #6 | `/map` done |
-| 4 | Team Lead | Review and merge PR #6 | PR #6 | main updated |
-| 5 | Frontend | Rebase AI Advisor UI on latest main | PR #7 | Conflicts resolved |
-| 6 | Frontend + Backend | Wire AI UI to real API | PR #7 | `/ai-advisor` done |
-| 7 | Team Lead | Review and merge PR #7 | PR #7 | All 4 screens complete |
-
-### Final Sprint — CI/CD + Demo Polish
-
-| Order | Owner | Task | Branch | Output |
-|---|---|---|---|---|
-| 8 | Backend | Backend CI + deploy config | `feature/cicd-deployment` | CI/CD backend ready |
-| 9 | Frontend | Frontend CI build step | `feature/cicd-deployment` | Frontend build checked in CI |
-| 10 | Both | Production Docker + nginx | `feature/cicd-deployment` | Deploy config ready |
-| 11 | Team Lead | Merge CI/CD | `feature/cicd-deployment` | main is deploy-ready |
-| 12 | Backend | AI fallback response | `feature/demo-polish` | Demo works even if OpenAI is down |
-| 13 | Backend | AI output structure hardening | `feature/demo-polish` | API returns consistent shape every time |
-| 14 | Both | API contract check | `feature/demo-polish` | All frontend field names match backend responses |
-| 15 | Backend | Carles score calibration | `feature/demo-polish` | Score lands ~68/100, label correct |
-| 16 | Backend | Top gaps calibration | `feature/demo-polish` | Gaps tell the right demo story |
-| 17 | Frontend | UI and accessibility polish | `feature/demo-polish` | Demo screens clean, focus/contrast fixed |
-| 18 | Backend | Backend smoke testing | `feature/demo-polish` | All 10 endpoint checks pass |
-| 19 | Backend | Backend security check | `feature/demo-polish` | No secrets exposed, .env.example complete |
-| 20 | Team Lead | Demo script + backup screenshots | `feature/demo-polish` | Team knows exact click path |
-| 21 | Both | Final E2E smoke test | `feature/demo-polish` | Full demo flow works without error |
-| 22 | Backend | Final backend demo check | `feature/demo-polish` | Seed → score → AI flow completes clean |
+| Item | Status |
+|---|---|
+| Tasks B3 and F5 — `feature/cicd-deployment` | On hold |
+| Tasks B9–B11 — smoke test, security check, final demo check | To run on Docker with PostgreSQL; see `docs/08-backend-tasks.md` |
+| Demo screenshots backup | Not started |
+| PR #14 — Malay/Boracay | Changes requested; multi-LGU needs scope approval |
+| PR #15 — Graphify automation | Draft, frozen |
 
 ---
 
@@ -208,25 +172,6 @@ These are not nice-to-have. They protect the demo.
 - Demo story still holds
 - main remains stable and deployable
 - Team knows what the next task is
-
----
-
-## Parallel Work Plan
-
-```
-RIGHT NOW — finish open PRs:
-  Frontend  →  Fix and merge PR #5  (Assets Table)
-  Frontend  →  Fix and merge PR #6  (Map View)
-  Frontend  →  Rebase + wire + merge PR #7  (AI Advisor UI)
-
-AFTER all 3 frontend PRs merge:
-  Backend   →  Task B3  (CI/CD backend)
-  Frontend  →  Task F5  (CI/CD frontend step)
-  Both      →  feature/cicd-deployment merged
-
-AFTER CI/CD merges:
-  Both      →  Task P1  (Demo polish — all screens, calibration, E2E, script)
-```
 
 ---
 
