@@ -26,7 +26,7 @@ frontend/src/lib/constants.js       ← all frontend constants (category keys, c
 ## Claude Code Workflow
 
 ```
-Spec → graphify query → Task → Branch → Claude Implementation → Human Review (graphify path) → Test → Merge → Deploy
+Spec → Task → Branch → Claude Implementation → Test → Agent Review → Human Review → Merge → Deploy
 ```
 
 Do not use:
@@ -34,7 +34,7 @@ Do not use:
 Prompt Claude → Build Randomly → Debug Chaos
 ```
 
-### Workflow with graphify at each step
+### Optional graphify commands at each step
 
 | Step | Action | graphify command |
 |---|---|---|
@@ -232,7 +232,7 @@ AFTER CI/CD merges:
 
 ## Important Rules for All Devs
 
-1. **CI files belong in `feature/cicd-deployment` only.** Do not add `ci.yml`, `scheduled-review.yml`, or `scheduled_review.py` changes to feature/assets-table, feature/map-view, or feature/ai-readiness-advisor branches.
+1. **CI files belong in `feature/cicd-deployment` only.** Do not add `ci.yml` changes to feature/assets-table, feature/map-view, or feature/ai-readiness-advisor branches.
 2. **Do not merge `main` into your feature branch mid-development.** This pulls in unrelated files and causes CodeRabbit to review out-of-scope code. If you need to catch up with main, rebase instead.
 3. **Category filter values must use singular backend enum values:** `work_spot`, `accommodation`, `service`, `transport`, `attraction`. Do NOT use plural forms.
 4. **All frontend constants (category keys, colors, endpoints) must come from `frontend/src/lib/constants.js`.** Do not define duplicate local arrays in route files.
@@ -254,7 +254,7 @@ AFTER CI/CD merges:
 | `security-review` | `/security-review` | `feature/cicd-deployment` before prod |
 | `dependency-vulnerability-triage` | `/dependency-vulnerability-triage` | `feature/cicd-deployment` npm audit |
 | `simplify` | `/simplify` | Any branch after implementation |
-| `review` | `/review` | Every PR before merge |
+| `code-reviewer` agent | "Use the code-reviewer agent on this branch" | Every feature branch before pushing |
 | `agent-ops-cicd-github` | `$agent-ops-cicd-github` | `feature/cicd-deployment` |
 
 ### Installed External Skills
@@ -276,8 +276,6 @@ Graphify turns the project into a traversable knowledge graph (code + docs) usin
 |---|---|---|
 | `post-commit` | Every `git commit` | Silently rebuilds graph (AST, ~1s, no API) |
 | `post-checkout` | Every `git checkout` | Rebuilds graph for the new branch |
-| `PreToolUse:Bash` | Before any Bash search command | Reminds Claude to query graph first |
-| `PreToolUse:Read` | Before reading source files | Reminds Claude to query graph first |
 
 **One-time setup per developer:**
 
@@ -287,7 +285,7 @@ graphify install --project   # registers skill + hooks
 graphify . --code-only       # build initial graph (no API key needed)
 ```
 
-**Mandatory workflow steps (enforced by hooks):**
+**Optional commands:**
 
 ```bash
 # Before starting any feature:
