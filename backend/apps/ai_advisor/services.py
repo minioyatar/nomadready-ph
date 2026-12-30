@@ -93,6 +93,9 @@ def _build_prompt(destination: Destination, snapshot: ScoreSnapshot) -> str:
         '}'
     )
 
+    category_scores = ", ".join(
+        f"{name}: {getattr(snapshot, attr)}" for attr, name in CATEGORY_NAMES.items()
+    )
     prompt = (
         "You are an LGU advisor. Respond with a single valid JSON object and "
         "nothing else - no markdown, no code fences, no commentary before or "
@@ -102,9 +105,7 @@ def _build_prompt(destination: Destination, snapshot: ScoreSnapshot) -> str:
         f"Required JSON schema:\n{schema}\n\n"
         f"Destination: {destination.name}\n"
         f"Score: {round(snapshot.overall_score)} ({snapshot.score_label})\n"
-        f"Category scores: Internet & Work: {snapshot.internet_work_score}, "
-        f"Accommodation: {snapshot.accommodation_score}, Safety: {snapshot.safety_services_score}, "
-        f"Transport: {snapshot.transport_score}, Tourism: {snapshot.tourism_lifestyle_score}\n"
+        f"Category scores: {category_scores}\n"
         f"Strongest: {snapshot.strongest_category}\n"
         f"Weakest: {snapshot.weakest_category}\n"
         f"Top gaps: {', '.join(snapshot.top_gaps)}\n"
@@ -286,7 +287,8 @@ def _coerce_advice(
             continue
         clean = {
             "title": _text(rec.get("title"))[:255],
-            "affected_category": _text(rec.get("affected_category"))[:100],
+            # Scoring's labels, which the model may copy, use a non-breaking hyphen.
+            "affected_category": _text(rec.get("affected_category")).replace("\u2011", "-")[:100],
             "reason": _text(rec.get("reason")),
             "suggested_next_step": _text(rec.get("suggested_next_step")),
         }

@@ -241,6 +241,21 @@ class AIAdvisorModelResponseTest(TestCase):
         )
         self.assertNotRegex(json.dumps(padding), "Carles|Gigantes|Iloilo")
 
+    def test_padding_recognizes_category_with_non_breaking_hyphen(self):
+        self._reply_recs([_rec(affected_category="Long\u2011Stay Accommodation")])
+        categories = [rec["affected_category"] for rec in self._post()["recommendations"]]
+        self.assertEqual(
+            categories,
+            ["Long-Stay Accommodation", "Internet & Work Readiness", "Transport & Access"],
+        )
+
+    def test_prompt_uses_full_category_names(self):
+        self._reply_recs([_rec()])
+        self._post()
+        prompt = self.create.call_args.kwargs["messages"][1]["content"]
+        for name in services.CATEGORY_NAMES.values():
+            self.assertIn(f"{name}: ", prompt)
+
     def test_retry_shares_the_time_limit(self):
         error = UnprocessableEntityError("no", response=mock.MagicMock(status_code=422), body=None)
         self._reply_recs([_rec()])
