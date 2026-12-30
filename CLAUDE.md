@@ -976,7 +976,7 @@ When checking whether a PR is ready to merge, always do the following:
 1. **Check the latest review chronologically — not just whether CHANGES_REQUESTED exists anywhere in the history.**
    A PR may have an old CHANGES_REQUESTED from round 1 and a newer APPROVED after the dev addressed the feedback. The latest review state is what matters.
 
-2. **Check reviews in order per reviewer.** If CodeRabbit or any reviewer posted multiple rounds, the most recent round is the current verdict.
+2. **Check reviews in order per reviewer.** If any reviewer posted multiple rounds, the most recent round is the current verdict.
 
 3. **A PR is ready for team lead review only when all of the following are true:**
    - Latest review state is APPROVED (or no blocking reviews remain)
@@ -1088,12 +1088,13 @@ Pilot destination:
 
 ## Code Review
 
-Two reviewers check the code before the human Tech Lead decides:
+The `code-reviewer` agent (`.claude/agents/code-reviewer.md`) reviews the code before the human Tech Lead decides. It is the only automated reviewer.
 
-1. **`code-reviewer` agent** (`.claude/agents/code-reviewer.md`) — run it on every feature branch before pushing. It only reports; it does not change code.
-2. **CodeRabbit** — comment `@coderabbitai review` on the PR. Automatic reviews are off for this repository, and free reviews are limited.
+1. Run it on every feature branch before pushing. For a change that touches both backend and frontend, run one agent for each.
+2. Fix must-fix findings, then run it again on the new commits.
+3. Give the Tech Lead its report, including anything left unfixed.
 
-If CodeRabbit is rate limited, the agent review is enough to go ahead to human review. Neither reviewer can approve a merge.
+The agent only reports. It cannot approve a merge.
 
 ---
 

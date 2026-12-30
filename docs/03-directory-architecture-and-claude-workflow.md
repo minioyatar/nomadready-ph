@@ -233,7 +233,7 @@ AFTER CI/CD merges:
 ## Important Rules for All Devs
 
 1. **CI files belong in `feature/cicd-deployment` only.** Do not add `ci.yml` changes to feature/assets-table, feature/map-view, or feature/ai-readiness-advisor branches.
-2. **Do not merge `main` into your feature branch mid-development.** This pulls in unrelated files and causes CodeRabbit to review out-of-scope code. If you need to catch up with main, rebase instead.
+2. **Do not merge `main` into your feature branch mid-development.** This pulls in unrelated files and makes reviewers check out-of-scope code. If you need to catch up with main, rebase instead.
 3. **Category filter values must use singular backend enum values:** `work_spot`, `accommodation`, `service`, `transport`, `attraction`. Do NOT use plural forms.
 4. **All frontend constants (category keys, colors, endpoints) must come from `frontend/src/lib/constants.js`.** Do not define duplicate local arrays in route files.
 5. **OpenAI must never calculate the numeric score.** The backend Python scoring engine computes all numbers. OpenAI only explains the result and suggests LGU actions.

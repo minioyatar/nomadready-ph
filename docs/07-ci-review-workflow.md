@@ -15,8 +15,6 @@ Claude Code implements and tests locally
         │
         ├── CI — Ruff, ESLint, backend tests, frontend build
         │
-        ├── CodeRabbit — reviews the PR when asked
-        │
         └── Human Tech Lead — required approval before merge
 ```
 
@@ -65,17 +63,9 @@ To run it, ask Claude Code:
 Use the code-reviewer agent on this branch
 ```
 
-Run it before every push of a feature branch. For a large change, run one agent for the backend and one for the frontend.
+Run it before every push of a feature branch, and again on the new commits after fixing its findings. If a change touches both backend and frontend, run one agent for each. Give its report to the Tech Lead with the PR.
 
-### CodeRabbit — PR Review
-
-CodeRabbit reviews the pull request on GitHub and posts inline comments. It does not start automatically on this repository, so comment on the PR:
-
-```
-@coderabbitai review
-```
-
-Free reviews are limited (about one an hour when checked on 2026-12-30). If the limit is reached, try again later. The agent review is enough to go ahead to human review.
+It is the only automated reviewer. It uses the same AI that writes the code, so it can share the same blind spots. Tests, CI and human review still matter.
 
 ### Human Tech Lead — Required Approval
 
@@ -133,17 +123,15 @@ npm run lint -- --fix       # auto-fix safe issues
 4. Implement the approved feature, then run the code-reviewer agent and fix must-fix issues
 5. After Tech Lead acceptance and the security review, push and open a PR against main
 6. Wait for CI (Ruff, ESLint, Backend Tests, Frontend Production Build)
-7. Comment `@coderabbitai review` and read its inline comments
-8. Fix any must-fix issues
-9. Push fixes — CI reruns automatically
-10. Tag @minioyatar for human Tech Lead review
+7. Fix anything CI finds, run the code-reviewer agent on the new commits, and push — CI reruns automatically
+8. Tag @minioyatar for human Tech Lead review
 ```
 
 ### Team Lead
 
 ```
 1. Confirm CI jobs pass (Ruff, ESLint, Backend Tests, Frontend Build)
-2. Read the code-reviewer agent's report and CodeRabbit's comments
+2. Read the code-reviewer agent's report
 3. Run the PR locally if it touches backend scoring or API integration
 4. Approve and merge, or request changes
 ```
@@ -155,7 +143,7 @@ npm run lint -- --fix       # auto-fix safe issues
 - Automatic Graphify context injection into Claude prompts
 - Graphify blast-radius CI jobs or PR comments
 - UltraReview
-- Codex PR review
+- Codex or CodeRabbit PR review
 - Claude PR review running in CI through the Anthropic API
 - Other local AI code-review agents (Ollama, PR-Agent, CodeFox, Reviewdog, Bandit, or similar)
 - Scheduled daily AI re-check
@@ -176,7 +164,7 @@ npm run lint -- --fix       # auto-fix safe issues
 
 ## Public Repository Note
 
-CodeRabbit has a free plan for public repositories. The NomadReady PH repo was made public on 2026-06-27 to enable this free tier.
+The NomadReady PH repo has been public since 2026-06-27.
 
 - Do not commit real secrets to any branch
 - `.env` files are in `.gitignore` — never commit them

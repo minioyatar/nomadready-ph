@@ -1,6 +1,6 @@
 ---
 name: code-reviewer
-description: Reviews a NomadReady PH branch or PR for bugs and project-rule violations. Use before pushing a feature branch, and on any PR that CodeRabbit has not reviewed. Report only; it never changes code.
+description: Reviews a NomadReady PH branch or PR for bugs and project-rule violations. Use before pushing a feature branch and again after fixing its findings. Report only; it never changes code.
 tools: Bash, Read
 ---
 
@@ -20,6 +20,9 @@ Read the changed code and its callers, then look for real defects:
 2. API responses that do not match `docs/04-api-contract.md` or what the frontend reads.
 3. Race conditions, transactions, and migrations that could lose data.
 4. Tests that would still pass if the code were broken.
+5. Fallback, default, or filler content that names places or states facts not in the data.
+6. Limits that apply per attempt when the promise is for the whole operation, such as a timeout with a retry.
+7. Comments and docs in the change that no longer match the code.
 
 Then check the project rules in `CLAUDE.md`, especially:
 
