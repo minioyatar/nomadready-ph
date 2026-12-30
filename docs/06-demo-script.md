@@ -21,7 +21,7 @@ Label:          Developing NomadReady Destination
 
 | Category | Score | Story |
 |---|---|---|
-| Internet & Work Readiness | **45** | Needs improvement — only 2 verified work spots with Wi-Fi |
+| Internet & Work Readiness | **45** | Needs improvement — only 3 verified work spots, and just 2 publish their Wi-Fi speed |
 | Long-Stay Accommodation | **70** | Decent — options exist but not packaged for nomads |
 | Safety & Essential Services | **75** | Good — health, police, pharmacy, ATM all listed |
 | Transport & Access | **70** | Good — Iloilo route, port, local transport, schedules listed |
@@ -97,7 +97,7 @@ Follow this exact sequence during the live demo.
 
 **Talking points:**
 - "Every listing is on the map. The LGU can see at a glance where services are concentrated."
-- "Notice the gap — most work spots are clustered in town. Nothing out near the islands."
+- "Notice the gap — there are only 3 work spots, and just one is out in the Gigantes Islands."
 - "This map view helps the LGU plan: where should the next co-working space go?"
 
 ---

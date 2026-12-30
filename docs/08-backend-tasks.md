@@ -161,7 +161,7 @@ Tourism & Lifestyle Appeal:   100
 **Demo story the score must support:**
 - Tourism and lifestyle is the strongest card → Carles has world-class islands and activities
 - Safety and transport are solid → accessible and reasonably safe
-- Internet and work readiness is the critical gap → only 2 verified work spots with Wi-Fi
+- Internet and work readiness is the critical gap → only 3 verified work spots, and just 2 publish their Wi-Fi speed
 - Long-stay accommodation exists but lacks long-stay packaging (monthly rates, desk, kitchen)
 
 **Done means:** Run `POST /api/scores/recalculate/` on fresh seeded data — scores match the table above (already verified).
