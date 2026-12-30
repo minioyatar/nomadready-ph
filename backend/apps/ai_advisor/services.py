@@ -115,55 +115,37 @@ def _build_prompt(destination: Destination, snapshot: ScoreSnapshot) -> str:
     return prompt
 
 
-_DEMO_RECOMMENDATIONS: list[Dict[str, Any]] = [
-    {
-        "title": "Map and verify work-ready spaces with reliable Wi-Fi",
-        "affected_category": "Internet & Work Readiness",
-        "priority": "high",
-        "reason": (
-            "Digital nomads require stable internet to work remotely. "
-            "Carles has limited verified work-friendly spaces with published Wi-Fi speeds."
-        ),
-        "suggested_next_step": (
-            "Survey all cafes, guesthouses, and public spaces for Wi-Fi availability. "
-            "Verify connection speeds and publish results on the LGU website."
-        ),
-    },
-    {
-        "title": "Create long-stay nomad accommodation packages",
-        "affected_category": "Long-Stay Accommodation",
-        "priority": "medium",
-        "reason": (
-            "Accommodation options exist but are not yet packaged for long-stay guests. "
-            "Monthly rates, desk access, and kitchen facilities are key nomad requirements."
-        ),
-        "suggested_next_step": (
-            "Partner with local guesthouses to offer a Carles Nomad Stay package "
-            "with monthly pricing, Wi-Fi guarantee, and basic workspace amenities."
-        ),
-    },
-    {
-        "title": "Leverage Gigantes Islands to attract digital nomads",
-        "affected_category": "Tourism & Lifestyle Appeal",
-        "priority": "low",
-        "reason": (
-            "Carles can convert island tourism interest into long-stay nomad visits "
-            "through targeted promotion."
-        ),
-        "suggested_next_step": (
-            "Create a Work and Island-Hop in Carles campaign through DOT Iloilo "
-            "and LGU social media channels targeting remote-work communities."
-        ),
-    },
-]
-
-
 CATEGORY_NAMES = {
     "internet_work_score": "Internet & Work Readiness",
     "accommodation_score": "Long-Stay Accommodation",
     "safety_services_score": "Safety & Essential Services",
     "transport_score": "Transport & Access",
     "tourism_lifestyle_score": "Tourism & Lifestyle Appeal",
+}
+
+# Built-in next steps. Each follows the scoring rules for its category and must
+# stay true for any destination, so no place names or claims about local data.
+CATEGORY_NEXT_STEPS = {
+    "internet_work_score": (
+        "Survey cafes, guesthouses and public spaces for Wi-Fi speed, power outlets "
+        "and call-friendly areas, then publish the verified results."
+    ),
+    "accommodation_score": (
+        "Work with accommodation owners to publish monthly rates and confirm "
+        "Wi-Fi, desk, kitchen and laundry access."
+    ),
+    "safety_services_score": (
+        "Check that clinic, police, pharmacy, ATM, laundry and grocery details are "
+        "complete, and publish safety notes for long-stay visitors."
+    ),
+    "transport_score": (
+        "Confirm the main access route, terminals and local transport options, "
+        "then publish schedules, fares and travel times."
+    ),
+    "tourism_lifestyle_score": (
+        "Update the list of attractions, tour operators, food and community "
+        "activities, and promote it to long-stay visitors."
+    ),
 }
 
 
@@ -185,19 +167,17 @@ def _category_recommendations(snapshot: ScoreSnapshot) -> list[Dict[str, Any]]:
                 f"{name} scores {getattr(snapshot, attr)} out of 100. Improving it "
                 "would help attract and retain digital nomads."
             ),
-            "suggested_next_step": (
-                f"Conduct an LGU audit of existing {name.lower()} infrastructure "
-                "and identify quick wins that can be implemented within one quarter."
-            ),
+            "suggested_next_step": CATEGORY_NEXT_STEPS[attr],
         }
         for attr, name in ranked
     ]
 
 
 def _placeholder_advice(destination: Destination, snapshot: ScoreSnapshot) -> Dict[str, Any]:
-    """Return a deterministic placeholder that mirrors the required response shape.
+    """Return built-in advice in the required response shape.
 
-    Used when OpenAI is unavailable. Always returns exactly 3 recommendations.
+    Used when OpenAI is unavailable, and to fill text missing from an AI reply,
+    so it states nothing beyond the snapshot's own scores.
     """
     strengths: list[str] = []
     weaknesses: list[str] = []
@@ -208,32 +188,18 @@ def _placeholder_advice(destination: Destination, snapshot: ScoreSnapshot) -> Di
         elif score < 60:
             weaknesses.append(f"{title} (score: {score}) — needs improvement")
 
-    # Start with the top gaps.
-    recommendations = [rec for rec in _category_recommendations(snapshot) if rec["priority"] == "high"]
-    covered = {rec["affected_category"] for rec in recommendations}
-
-    # Pad to exactly 3 using demo-ready presets not already covered.
-    for preset in _DEMO_RECOMMENDATIONS:
-        if len(recommendations) >= 3:
-            break
-        if preset["affected_category"] not in covered:
-            recommendations.append(preset)
-            covered.add(preset["affected_category"])
-
+    lowest_attr, lowest_name = min(CATEGORY_NAMES.items(), key=lambda item: getattr(snapshot, item[0]))
     summary = (
         f"{destination.name} has an overall readiness score of {round(snapshot.overall_score)} "
-        f"({snapshot.score_label}). "
-        f"The destination excels in {snapshot.strongest_category or 'Tourism & Lifestyle Appeal'} "
-        f"but requires targeted investment in "
-        f"{snapshot.weakest_category or 'Internet & Work Readiness'} "
-        "to attract and retain digital nomads long-term."
+        f"({snapshot.score_label}). Its lowest-scoring category is {lowest_name}, at "
+        f"{getattr(snapshot, lowest_attr)} out of 100, so improvements there should come first."
     )
     return {
         "source": "placeholder",
         "summary": summary,
         "strengths": strengths or ["No strong categories identified."],
         "weaknesses": weaknesses or ["No weak categories identified."],
-        "recommendations": recommendations[:3],
+        "recommendations": _category_recommendations(snapshot)[:RECOMMENDATION_COUNT],
     }
 
 
