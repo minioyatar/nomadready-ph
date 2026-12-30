@@ -35,8 +35,11 @@ All AI logic lives in `backend/apps/ai_advisor/services.py`. Numeric scoring sta
 | Settings | Provider | Default model |
 |---|---|---|
 | `OPENAI_API_KEY` only | Hosted OpenAI | `gpt-4o-mini` |
-| `OPENAI_API_URL` (key optional) | OpenAI-compatible server, e.g. Ollama | `llama2` |
+| `OPENAI_API_URL` and `OPENAI_API_KEY` | OpenRouter, at `https://openrouter.ai/api/v1` | None: set `OPENAI_MODEL`, e.g. `openai/gpt-4o-mini` |
+| `OPENAI_API_URL` (key optional) | Other OpenAI-compatible server, e.g. Ollama | `llama2` |
 | Neither | None: placeholder advice | — |
+
+The Tech Lead approved OpenRouter on 2026-12-30. It serves the same OpenAI model through the same API format, so the code is unchanged.
 
 `OPENAI_MODEL` overrides the default. Requests time out after 20 seconds, so a slow provider cannot stall the demo. The only retry is for servers that reject `response_format` (status 400 or 422), and it shares the same 20 seconds.
 
