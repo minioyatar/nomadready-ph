@@ -4,6 +4,7 @@ from unittest import mock
 import json
 
 from django.core.management import call_command
+from django.db import DatabaseError
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from openai import OpenAIError
@@ -177,6 +178,29 @@ class AIAdvisorModelResponseTest(TestCase):
         self.create.side_effect = OpenAIError("down")
         with self.assertLogs(services.logger, "ERROR"):
             self.assertEqual(len(self._post()["recommendations"]), 3)
+        self.assertFalse(AIRecommendation.objects.exists())
+
+    def test_unstorable_characters_are_removed(self):
+        # PostgreSQL rejects NUL characters and unpaired surrogates.
+        self._reply({
+            "summary": "Good\x00 summary",
+            "strengths": ["Beach\ud800es"],
+            "recommendations": [_rec("Verify\x00 cafes"), _rec("\x00")],
+        })
+        data = self._post()
+        self.assertEqual(data["summary"], "Good summary")
+        self.assertEqual(data["strengths"], ["Beaches"])
+        self.assertEqual(data["recommendations"][0]["title"], "Verify cafes")
+        self.assertTrue(all(rec["title"] for rec in data["recommendations"]))
+        self.assertEqual(self._post(), data)
+        self.assertEqual(self.create.call_count, 1)
+
+    def test_advice_is_returned_when_saving_fails(self):
+        self._reply_recs([_rec(f"AI {i}") for i in range(3)])
+        with mock.patch.object(
+            AIRecommendation.objects, "create", side_effect=DatabaseError("down")
+        ), self.assertLogs(services.logger, "ERROR"):
+            self.assertEqual(self._post()["summary"], "AI summary")
         self.assertFalse(AIRecommendation.objects.exists())
 
     def test_seeded_rows_are_not_treated_as_saved_advice(self):

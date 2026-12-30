@@ -1,9 +1,9 @@
 """OpenAI advisor service.
 
 Explains an existing ``ScoreSnapshot`` and recommends LGU actions. It never
-calculates a numeric score. AI results are saved per snapshot and reused, so a
-snapshot is sent to the model at most once; recalculating the score creates a
-new snapshot and therefore fresh advice. When the model is unavailable, a
+calculates a numeric score. AI results are saved per snapshot and reused by
+later requests; recalculating the score creates a new snapshot and therefore
+fresh advice. When the model is unavailable, a
 deterministic placeholder of the same shape is returned and is not saved.
 """
 
@@ -241,9 +241,13 @@ def _extract_json_block(text: str) -> str:
     return text
 
 
+# Characters valid in JSON strings that PostgreSQL text columns reject.
+_UNSTORABLE = re.compile("[\x00\ud800-\udfff]")
+
+
 def _text(value: Any) -> str:
-    """Return a stripped string, or an empty string for any other type."""
-    return value.strip() if isinstance(value, str) else ""
+    """Return a stripped, storable string, or an empty string for any other type."""
+    return _UNSTORABLE.sub("", value).strip() if isinstance(value, str) else ""
 
 
 def _text_list(value: Any) -> list[str]:
@@ -411,4 +415,9 @@ def generate_readiness_advice(destination_id: int, score_snapshot_id: int | None
     if advice is None:
         logger.warning("AI response had no usable recommendations: snapshot=%s", snapshot.id)
         return placeholder
-    return _save_advice(snapshot, advice)
+    try:
+        return _save_advice(snapshot, advice)
+    except Exception:
+        # The advice itself is fine, so show it even if it could not be saved.
+        logger.exception("Saving AI advice failed: snapshot=%s", snapshot.id)
+        return advice
