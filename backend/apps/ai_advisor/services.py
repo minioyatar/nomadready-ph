@@ -61,6 +61,67 @@ def _get_model_name() -> str:
     return OPENAI_DEFAULT_MODEL
 
 
+# What scoring looks for in verified listings: category, name, and a check on
+# ``details``. Mirrors the additional points in ``apps.scoring.services``.
+_EXPECTED_DATA = [
+    ("accommodation", "monthly rates", lambda d: d.get("monthly_rate_available")),
+    ("accommodation", "accommodation Wi-Fi", lambda d: d.get("has_wifi")),
+    (
+        "accommodation",
+        "desk, kitchen or laundry access at accommodations",
+        lambda d: d.get("has_desk") or d.get("has_kitchen") or d.get("has_laundry"),
+    ),
+    ("service", "clinic or hospital", lambda d: d.get("service_type") in ("clinic", "hospital")),
+    ("service", "police or emergency contact", lambda d: d.get("service_type") == "police"),
+    ("service", "pharmacy", lambda d: d.get("service_type") == "pharmacy"),
+    ("service", "ATM", lambda d: d.get("service_type") == "atm"),
+    ("service", "laundry or grocery service", lambda d: d.get("service_type") in ("laundry", "grocery")),
+    ("service", "safety notes", lambda d: d.get("has_safety_notes")),
+    ("transport", "main access route from Iloilo City", lambda d: d.get("route_from_iloilo")),
+    ("transport", "port or terminal", lambda d: d.get("is_port")),
+    ("transport", "local transport", lambda d: d.get("local_transport")),
+    ("transport", "transport schedules or fares", lambda d: d.get("schedule_available")),
+    ("transport", "travel time", lambda d: d.get("travel_time_hours") is not None),
+    ("attraction", "island hopping or beach activity", lambda d: d.get("island_hopping")),
+    ("attraction", "tour operator", lambda d: d.get("has_tour_operator")),
+    (
+        "attraction",
+        "food, culture, nature or wellness activity",
+        lambda d: d.get("activity_type") in ("food", "culture", "nature", "wellness"),
+    ),
+    ("attraction", "event or community activity", lambda d: d.get("has_community_event")),
+]
+
+
+def _missing_data(listings: list[Listing]) -> list[str]:
+    """Name the scoring inputs that no verified listing provides."""
+    details = {category: [] for category in Listing.Category.values}
+    for listing in listings:
+        details[listing.category].append(listing.details)
+
+    missing = []
+    work_spots = details["work_spot"]
+    if not work_spots:
+        missing.append("verified work spots")
+    for key, name in (
+        ("wifi_speed_mbps", "Wi-Fi speed"),
+        ("zoom_friendly", "video call suitability"),
+        ("power_outlets", "power outlets"),
+        ("mobile_data_available", "mobile data coverage"),
+    ):
+        # Absent means unknown; ``False`` is a recorded answer.
+        unknown = sum(item.get(key) is None for item in work_spots)
+        if unknown:
+            missing.append(f"{name} for {unknown} of {len(work_spots)} work spots")
+    if not details["accommodation"]:
+        missing.append("verified accommodations")
+    missing += [
+        name for category, name, is_present in _EXPECTED_DATA
+        if not any(is_present(item) for item in details[category])
+    ]
+    return missing
+
+
 def _build_prompt(destination: Destination, snapshot: ScoreSnapshot) -> str:
     """Construct the prompt with guardrails, structured data, and a strict JSON schema."""
     # Gather verified listings summary
@@ -73,19 +134,8 @@ def _build_prompt(destination: Destination, snapshot: ScoreSnapshot) -> str:
         f"{label}: {sum(item.category == category for item in listings)}"
         for category, label in Listing.Category.choices
     )
-    work_spots = [item for item in listings if item.category == Listing.Category.WORK_SPOT]
-    with_speed = sum(bool(item.details.get("wifi_speed_mbps")) for item in work_spots)
-    verified_summary = (
-        f"{len(listings)} in total across all categories ({counts}). "
-        f"{with_speed} of {len(work_spots)} work spots publish their Wi-Fi speed."
-    )
-
-    # Missing data example
-    missing = []
-    if snapshot.internet_work_score < 30:
-        missing.append("Insufficient work-ready infrastructure")
-    if snapshot.accommodation_score < 30:
-        missing.append("Limited long-stay accommodation")
+    verified_summary = f"{len(listings)} in total across all categories ({counts})."
+    missing = _missing_data(listings)
 
     schema = (
         '{\n'
@@ -112,9 +162,10 @@ def _build_prompt(destination: Destination, snapshot: ScoreSnapshot) -> str:
         "nothing else - no markdown, no code fences, no commentary before or "
         "after. Use only the facts given below. Do not invent places, "
         "counts or other data, and do not modify the numeric score. Mention the "
-        "missing data listed below inside the summary or weaknesses field; if it "
-        "says none recorded, do not claim that data is missing. "
-        "Provide exactly three items in recommendations.\n\n"
+        "most important missing data listed below inside the summary or "
+        "weaknesses field, and do not describe anything else as missing. "
+        "Provide exactly three items in recommendations, each with an "
+        f"affected_category copied from this list: {'; '.join(CATEGORY_NAMES.values())}.\n\n"
         f"Required JSON schema:\n{schema}\n\n"
         f"Destination: {destination.name}\n"
         f"Score: {round(snapshot.overall_score)} ({snapshot.score_label})\n"
@@ -123,7 +174,7 @@ def _build_prompt(destination: Destination, snapshot: ScoreSnapshot) -> str:
         f"Weakest: {snapshot.weakest_category}\n"
         f"Top gaps: {', '.join(snapshot.top_gaps)}\n"
         f"Verified listings: {verified_summary}\n"
-        f"Missing data: {', '.join(missing) or 'none recorded'}"
+        f"Missing data (not recorded or not yet verified): {'; '.join(missing) or 'none identified'}"
     )
     return prompt
 

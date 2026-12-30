@@ -274,8 +274,9 @@ class AIAdvisorModelResponseTest(TestCase):
         self.assertIn(f"{verified.count()} in total across all categories (", prompt)
         for category, label in Listing.Category.choices:
             self.assertIn(f"{label}: {verified.filter(category=category).count()}", prompt)
-        self.assertIn("2 of 3 work spots publish their Wi-Fi speed", prompt)
-        self.assertIn("Missing data: none recorded", prompt)
+        self.assertIn(
+            "Missing data (not recorded or not yet verified): Wi-Fi speed for 1 of 3 work spots; ", prompt
+        )
 
     def test_missing_text_is_filled_from_the_scores(self):
         self._reply({"recommendations": [_rec()]})
@@ -327,6 +328,62 @@ class AIAdvisorModelResponseTest(TestCase):
         snapshot = calculate_destination_score(self.destination.id)
         with self.assertRaises(ScoreSnapshot.DoesNotExist):
             services.generate_readiness_advice(other.id, snapshot.id)
+
+
+class MissingDataTest(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_demo_data", verbosity=0)
+
+    def _missing(self):
+        return services._missing_data(list(Listing.objects.filter(verification_status="lgu_verified")))
+
+    def test_seed_data_gaps_explain_the_points_lost(self):
+        self.assertEqual(self._missing(), [
+            "Wi-Fi speed for 1 of 3 work spots",
+            "desk, kitchen or laundry access at accommodations",  # accommodation: 70
+            "laundry or grocery service",  # safety: 75
+            "safety notes",
+            "local transport",  # transport: 70
+            "travel time",
+        ])
+
+    def test_empty_destination(self):
+        missing = services._missing_data([])
+        for item in ("verified work spots", "verified accommodations", "clinic or hospital", "travel time"):
+            self.assertIn(item, missing)
+
+    def test_complete_data_scores_100_and_reports_nothing_missing(self):
+        # Fails if the list of expected data drifts from the scoring rules.
+        destination = Destination.objects.create(name="Full", province="P", municipality="M")
+        complete = {
+            "work_spot": [{
+                "wifi_speed_mbps": 50, "zoom_friendly": True, "power_outlets": True,
+                "mobile_data_available": True,
+            }] * 5,
+            "accommodation": [{"monthly_rate_available": True, "has_wifi": True, "has_desk": True}] * 5,
+            "service": [
+                {"service_type": kind, "has_safety_notes": True}
+                for kind in ("clinic", "police", "pharmacy", "atm", "laundry")
+            ],
+            "transport": [{
+                "route_from_iloilo": True, "is_port": True, "local_transport": True,
+                "schedule_available": True, "travel_time_hours": 3,
+            }],
+            "attraction": [{
+                "island_hopping": True, "has_tour_operator": True, "activity_type": "food",
+                "has_community_event": True,
+            }] * 5,
+        }
+        listings = [
+            Listing.objects.create(
+                destination=destination, name=category, category=category,
+                verification_status="lgu_verified", details=details,
+            )
+            for category, rows in complete.items() for details in rows
+        ]
+        self.assertEqual(calculate_destination_score(destination.id).overall_score, 100)
+        self.assertEqual(services._missing_data(listings), [])
 
 
 class PlaceholderAdviceTest(SimpleTestCase):
