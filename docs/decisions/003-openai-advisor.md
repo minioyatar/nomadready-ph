@@ -43,7 +43,7 @@ The Tech Lead approved OpenRouter on 2026-12-30. It serves the same OpenAI model
 
 `OPENAI_MODEL` overrides the default. Requests time out after 20 seconds, so a slow provider cannot stall the demo. The only retry is for servers that reject `response_format` (status 400 or 422), and it shares the same 20 seconds.
 
-**Prompt.** Built only from the destination, its score snapshot, the current number of verified listings in each category and the scoring data that no verified listing provides (for example travel time), never from user input. The model is told to use only these facts.
+**Prompt.** Built only from the destination, its score snapshot, the current number of verified listings in each category and the scoring data that verified listings do not confirm yet (for example travel time), never from user input. The model is told to use only these facts.
 
 **Saved advice.** The database is the cache. AI advice is saved as three `AIRecommendation` rows per `ScoreSnapshot` and reused, so a snapshot is not sent again once its advice is saved. Recalculating the score creates a new snapshot and therefore new advice. `advice_context` on each row holds the summary, strengths and weaknesses. If a saved set is incomplete, the next successful AI reply replaces it.
 
