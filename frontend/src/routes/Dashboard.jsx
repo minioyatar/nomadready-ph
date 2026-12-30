@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from "react";
 import ScoreCard, { ScoreCardSummary } from "../components/dashboard/ScoreCard";
 import TopGapsCard from "../components/dashboard/TopGapsCard";
 import KeyMetricsCard from "../components/dashboard/KeyMetricsCard";
+import SampleAdviceTag from "../components/ai/SampleAdviceTag";
 import Header from "../components/layout/Header";
 import ErrorMessage from "../components/ui/ErrorMessage";
 import * as api from "../services/api";
@@ -113,13 +114,17 @@ const PRIORITY_TAGS = {
   low:    { label: "Low priority",    bg: "#F1F5F9", color: "#475569" },
 };
 
+// A constant, so the panel's animation effect does not rerun on every render.
+const NO_RECOMMENDATIONS = [];
+
 const EMPTY_MESSAGES = {
   loading: "Generating recommendations…",
   error: "AI recommendations are unavailable right now.",
   ready: "No recommendations for this score yet.",
 };
 
-function AIRecommendationsPanel({ recommendations, status }) {
+function AIRecommendationsPanel({ advice, status }) {
+  const recommendations = advice?.recommendations ?? NO_RECOMMENDATIONS;
   const itemRefs = useRef([]);
   const timers   = useRef([]);
 
@@ -167,6 +172,7 @@ function AIRecommendationsPanel({ recommendations, status }) {
             </svg>
           </div>
           <span style={{ fontWeight: 500, color: "#0F172A", fontSize: 14 }}>AI Recommendations</span>
+          <SampleAdviceTag advice={advice} />
         </div>
         <span style={{
           background: "#CCFBF1", color: "#0F766E",
@@ -261,7 +267,7 @@ export default function Dashboard() {
   const [snapshot, setSnapshot] = useState(null);
   const [loading, setLoading]   = useState(true);
   const [error, setError]       = useState(null);
-  const [recommendations, setRecommendations] = useState([]);
+  const [advice, setAdvice]     = useState(null);
   const [aiStatus, setAiStatus] = useState("loading");
   const [listings, setListings] = useState(null);
 
@@ -283,7 +289,7 @@ export default function Dashboard() {
         api.generateAIAdvice({ destination_name: data.destination_name })
           .then((ai) => {
             if (!mounted) return;
-            setRecommendations(ai.recommendations);
+            setAdvice(ai);
             setAiStatus("ready");
           })
           .catch(() => { if (mounted) setAiStatus("error"); });
@@ -375,7 +381,7 @@ export default function Dashboard() {
 
                 {/* Right: AI Recommendations + Overall Score */}
                 <div className="db-right-col">
-                  <AIRecommendationsPanel recommendations={recommendations} status={aiStatus} />
+                  <AIRecommendationsPanel advice={advice} status={aiStatus} />
                   <ScoreCardSummary
                     overallScore={Math.round(Number(snapshot.overall_score))}
                     scoreLabel={snapshot.score_label}
