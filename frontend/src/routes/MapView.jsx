@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import AssetMap from '../components/map/AssetMap';
 import MapLegend from '../components/map/MapLegend';
 import { getListings } from '../services/api';

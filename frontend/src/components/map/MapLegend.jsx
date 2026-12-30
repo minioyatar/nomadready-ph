@@ -1,5 +1,5 @@
 
-import React, { useRef, useEffect, useMemo } from 'react';
+import { useRef, useEffect, useMemo } from 'react';
 import { CATEGORY_PALETTE } from '../../lib/constants';
 
 // All possible categories defined in the palette

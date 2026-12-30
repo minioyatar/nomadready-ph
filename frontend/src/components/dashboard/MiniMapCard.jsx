@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef, Component } from 'react';
+import { useEffect, useState, useRef, Component } from 'react';
 import { Link } from 'react-router-dom';
 import AssetMap from '../map/AssetMap';
 import { getListings } from '../../services/api';

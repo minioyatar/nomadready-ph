@@ -1,5 +1,3 @@
-import React from 'react';
-
 export default function Header({ title = 'Dashboard', subtitle = 'Overview' }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 16 }}>

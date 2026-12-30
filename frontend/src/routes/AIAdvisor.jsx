@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import AdvisorPanel from '../components/ai/AdvisorPanel';
 import { getCurrentScore, generateAIAdvice } from '../services/api';
 import Header from '../components/layout/Header';

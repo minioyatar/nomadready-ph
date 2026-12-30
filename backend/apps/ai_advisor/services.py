@@ -7,7 +7,6 @@ mocked in tests.  The real OpenAI integration will be added later.
 from typing import Dict, Any
 import json
 import re
-import os
 from openai import OpenAI
 from django.conf import settings
 from apps.destinations.models import Destination

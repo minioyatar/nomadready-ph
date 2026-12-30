@@ -1,4 +1,8 @@
 [lint]
+# Explicit rule set: Ruff's defaults change between releases and CI installs
+# the latest version, so relying on defaults makes CI fail unpredictably.
+select = ["E4", "E7", "E9", "F"]
+
 # F401: unused-import — suppressed in scaffold and test files.
 # These files have placeholder imports that will be used once their
 # feature branches are implemented (ai-readiness-advisor, etc.).
