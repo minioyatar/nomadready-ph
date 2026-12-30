@@ -67,7 +67,18 @@ def _build_prompt(destination: Destination, snapshot: ScoreSnapshot) -> str:
     verified = Listing.objects.filter(
         destination=destination, verification_status=Listing.VerificationStatus.LGU_VERIFIED
     )
-    verified_summary = f"{verified.count()} verified listings."
+    # Counts are given per category because models misread a bare total.
+    listings = list(verified)
+    counts = ", ".join(
+        f"{label}: {sum(item.category == category for item in listings)}"
+        for category, label in Listing.Category.choices
+    )
+    work_spots = [item for item in listings if item.category == Listing.Category.WORK_SPOT]
+    with_speed = sum(bool(item.details.get("wifi_speed_mbps")) for item in work_spots)
+    verified_summary = (
+        f"{len(listings)} in total across all categories ({counts}). "
+        f"{with_speed} of {len(work_spots)} work spots publish their Wi-Fi speed."
+    )
 
     # Missing data example
     missing = []
@@ -99,8 +110,10 @@ def _build_prompt(destination: Destination, snapshot: ScoreSnapshot) -> str:
     prompt = (
         "You are an LGU advisor. Respond with a single valid JSON object and "
         "nothing else - no markdown, no code fences, no commentary before or "
-        "after. Do not invent data or modify the numeric score. Mention "
-        "missing data inside the summary or weaknesses field. "
+        "after. Use only the facts given below. Do not invent places, "
+        "counts or other data, and do not modify the numeric score. Mention the "
+        "missing data listed below inside the summary or weaknesses field; if it "
+        "says none recorded, do not claim that data is missing. "
         "Provide exactly three items in recommendations.\n\n"
         f"Required JSON schema:\n{schema}\n\n"
         f"Destination: {destination.name}\n"
@@ -110,7 +123,7 @@ def _build_prompt(destination: Destination, snapshot: ScoreSnapshot) -> str:
         f"Weakest: {snapshot.weakest_category}\n"
         f"Top gaps: {', '.join(snapshot.top_gaps)}\n"
         f"Verified listings: {verified_summary}\n"
-        f"Missing data: {', '.join(missing)}"
+        f"Missing data: {', '.join(missing) or 'none recorded'}"
     )
     return prompt
 
