@@ -1096,6 +1096,8 @@ The `code-reviewer` agent (`.claude/agents/code-reviewer.md`) reviews the code b
 
 The agent only reports. It cannot approve a merge.
 
+CodeRabbit is on hold for now. Do not request its reviews, and keep `.coderabbit.yaml` so it can be turned back on later.
+
 ---
 
 ## Post-Acceptance Security Review

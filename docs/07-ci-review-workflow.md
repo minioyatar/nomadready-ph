@@ -67,6 +67,10 @@ Run it before every push of a feature branch, and again on the new commits after
 
 It is the only automated reviewer. It uses the same AI that writes the code, so it can share the same blind spots. Tests, CI and human review still matter.
 
+### CodeRabbit — On Hold
+
+CodeRabbit is set aside for now, and the `code-reviewer` agent is used instead. You do not need to request a CodeRabbit review or wait for one. `.coderabbit.yaml` stays in the repo so it can be turned back on later.
+
 ### Human Tech Lead — Required Approval
 
 Human approval is mandatory before any merge. No automated tool can approve a merge.
@@ -143,7 +147,7 @@ npm run lint -- --fix       # auto-fix safe issues
 - Automatic Graphify context injection into Claude prompts
 - Graphify blast-radius CI jobs or PR comments
 - UltraReview
-- Codex or CodeRabbit PR review
+- Codex PR review
 - Claude PR review running in CI through the Anthropic API
 - Other local AI code-review agents (Ollama, PR-Agent, CodeFox, Reviewdog, Bandit, or similar)
 - Scheduled daily AI re-check
