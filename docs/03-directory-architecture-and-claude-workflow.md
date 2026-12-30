@@ -104,17 +104,10 @@ Prompt Claude → Build Randomly → Debug Chaos
 | — | Coastal UI refresh (PR #13) | `feature/ui-refresh-dashboard` | Frontend |
 | — | CI workflow repair (PR #20) | `fix/ci-workflow` | Team Lead |
 | — | Review workflow docs and agent (PR #21) | `docs/review-workflow` | Team Lead |
-
-### 🔄 Awaiting Review — merge in this order
-
-Each branch is built on the one before it.
-
-| Order | Branch | What it does |
-|---|---|---|
-| 1 | `fix/ci-lint-baseline` (PR #16) | Clears the Ruff and ESLint failures |
-| 2 | `feature/ai-advisor-hardening` (PR #17) | Tasks B4 and B5; saves and reuses AI advice |
-| 3 | `feature/demo-data-integrity` (PR #18) | Shows AI advice on the dashboard; replaces mock data with error states; labels sample advice |
-| 4 | `docs/sync-with-implementation` (PR #19) | Brings the docs in line with the code |
+| — | Lint baseline (PR #16) | `fix/ci-lint-baseline` | Team Lead |
+| Tasks B4, B5 | AI advisor hardening, saved advice, OpenRouter support (PR #17) | `feature/ai-advisor-hardening` | Team Lead |
+| — | Real data or clear errors on every screen, sample advice label (PR #18) | `feature/demo-data-integrity` | Team Lead |
+| — | Docs brought in line with the code (PR #19) | `docs/sync-with-implementation` | Team Lead |
 
 ### ⏸ Open
 
