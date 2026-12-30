@@ -102,19 +102,19 @@ Prompt Claude → Build Randomly → Debug Chaos
 | Task F4 | AI Advisor UI Screen (PR #7) | `feature/ai-readiness-advisor-ui` | Frontend |
 | Task P1 | Demo Polish (PR #12) | `feature/demo-polish` | Both + Team Lead |
 | — | Coastal UI refresh (PR #13) | `feature/ui-refresh-dashboard` | Frontend |
+| — | CI workflow repair (PR #20) | `fix/ci-workflow` | Team Lead |
+| — | Review workflow docs and agent (PR #21) | `docs/review-workflow` | Team Lead |
 
 ### 🔄 Awaiting Review — merge in this order
 
-Branches 4 to 6 are each built on the one before.
+Each branch is built on the one before it.
 
 | Order | Branch | What it does |
 |---|---|---|
-| 1 | `fix/ci-workflow` (PR #20) | Repairs `ci.yml` so CI can start |
-| 2 | `docs/review-workflow` (PR #21) | Reviewers, security review steps, optional Graphify |
-| 3 | `fix/ci-lint-baseline` (PR #16) | Clears the Ruff and ESLint failures |
-| 4 | `feature/ai-advisor-hardening` (PR #17) | Tasks B4 and B5; saves and reuses AI advice |
-| 5 | `feature/demo-data-integrity` (PR #18) | Shows AI advice on the dashboard; replaces mock data with error states; labels sample advice |
-| 6 | `docs/sync-with-implementation` (PR #19) | Brings the docs in line with the code |
+| 1 | `fix/ci-lint-baseline` (PR #16) | Clears the Ruff and ESLint failures |
+| 2 | `feature/ai-advisor-hardening` (PR #17) | Tasks B4 and B5; saves and reuses AI advice |
+| 3 | `feature/demo-data-integrity` (PR #18) | Shows AI advice on the dashboard; replaces mock data with error states; labels sample advice |
+| 4 | `docs/sync-with-implementation` (PR #19) | Brings the docs in line with the code |
 
 ### ⏸ Open
 
