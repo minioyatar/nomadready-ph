@@ -105,14 +105,16 @@ Prompt Claude → Build Randomly → Debug Chaos
 
 ### 🔄 Awaiting Review — merge in this order
 
-Each branch is built on the one before it.
+Branches 4 to 6 are each built on the one before.
 
 | Order | Branch | What it does |
 |---|---|---|
-| 1 | `fix/ci-lint-baseline` | Clears the Ruff and ESLint failures that block CI |
-| 2 | `feature/ai-advisor-hardening` | Tasks B4 and B5; saves and reuses AI advice |
-| 3 | `feature/demo-data-integrity` | Shows AI advice on the dashboard; replaces mock data with error states |
-| 4 | `docs/sync-with-implementation` | Brings the docs in line with the code |
+| 1 | `fix/ci-workflow` (PR #20) | Repairs `ci.yml` so CI can start |
+| 2 | `docs/review-workflow` (PR #21) | Reviewers, security review steps, optional Graphify |
+| 3 | `fix/ci-lint-baseline` (PR #16) | Clears the Ruff and ESLint failures |
+| 4 | `feature/ai-advisor-hardening` (PR #17) | Tasks B4 and B5; saves and reuses AI advice |
+| 5 | `feature/demo-data-integrity` (PR #18) | Shows AI advice on the dashboard; replaces mock data with error states; labels sample advice |
+| 6 | `docs/sync-with-implementation` (PR #19) | Brings the docs in line with the code |
 
 ### ⏸ Open
 

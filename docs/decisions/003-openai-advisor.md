@@ -40,7 +40,7 @@ All AI logic lives in `backend/apps/ai_advisor/services.py`. Numeric scoring sta
 
 `OPENAI_MODEL` overrides the default. Requests time out after 20 seconds, so a slow provider cannot stall the demo. The only retry is for servers that reject `response_format` (status 400 or 422), and it shares the same 20 seconds.
 
-**Prompt.** Built only from the destination and its score snapshot, never from user input.
+**Prompt.** Built only from the destination, its score snapshot and the current number of verified listings, never from user input.
 
 **Saved advice.** The database is the cache. AI advice is saved as three `AIRecommendation` rows per `ScoreSnapshot` and reused, so a snapshot is not sent again once its advice is saved. Recalculating the score creates a new snapshot and therefore new advice. `advice_context` on each row holds the summary, strengths and weaknesses. If a saved set is incomplete, the next successful AI reply replaces it.
 

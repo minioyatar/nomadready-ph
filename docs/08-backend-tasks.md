@@ -72,6 +72,7 @@ If OpenAI fails, times out, or the API key is missing, the backend must return a
 **Required behavior:**
 - If OpenAI is unavailable → return a structured placeholder response
 - Placeholder must match the same shape as a real response:
+  - `source` — `placeholder` (a real response has `ai`)
   - `summary` — string
   - `strengths` — list of strings
   - `weaknesses` — list of strings
@@ -91,6 +92,7 @@ The API must consistently return the same structure regardless of what OpenAI re
 **Required response structure:**
 ```json
 {
+  "source": "ai | placeholder",
   "summary": "string — 2 to 3 sentences",
   "strengths": ["string", "string"],
   "weaknesses": ["string", "string"],
@@ -130,7 +132,7 @@ Confirm that every field the frontend expects is present in backend responses.
 | `GET /api/listings/` | `id`, `name`, `category`, `type`, `address`, `latitude`, `longitude`, `details`, `verification_status` |
 | `GET /api/scores/current/` | `overall_score`, `score_label`, `internet_work_score`, `accommodation_score`, `safety_services_score`, `transport_score`, `tourism_lifestyle_score`, `strongest_category`, `weakest_category`, `top_gaps` |
 | `POST /api/scores/recalculate/` | Same fields as current score |
-| `POST /api/ai-advisor/generate/` | `summary`, `strengths`, `weaknesses`, `recommendations` |
+| `POST /api/ai-advisor/generate/` | `source`, `summary`, `strengths`, `weaknesses`, `recommendations` |
 
 **Done means:** Every field in this table is present in the actual API response. No field name mismatches.
 
