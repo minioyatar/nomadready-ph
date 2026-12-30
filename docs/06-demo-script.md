@@ -1,6 +1,6 @@
 # 06 — Demo Script
 
-> **Last updated:** 2026-07-12
+> **Last updated:** 2026-12-29
 > **Updated by:** Team Lead
 > **Reason:** Updated to reflect actual score story from calibrated seed data. All values confirmed by scoring engine simulation.
 
@@ -21,7 +21,7 @@ Label:          Developing NomadReady Destination
 
 | Category | Score | Story |
 |---|---|---|
-| Internet & Work Readiness | **45** | Needs improvement — only 2 verified work spots with Wi-Fi |
+| Internet & Work Readiness | **45** | Needs improvement — only 3 verified work spots, and just 2 publish their Wi-Fi speed |
 | Long-Stay Accommodation | **70** | Decent — options exist but not packaged for nomads |
 | Safety & Essential Services | **75** | Good — health, police, pharmacy, ATM all listed |
 | Transport & Access | **70** | Good — Iloilo route, port, local transport, schedules listed |
@@ -91,13 +91,13 @@ Follow this exact sequence during the live demo.
 1. Click "Map View" in the navigation
 2. Map loads centered on Carles, Iloilo — all listing pins visible
 3. Point to the cluster of pins in the town center (services, work spots)
-4. Click any pin — popup shows listing name, category, and address
+4. Click any pin — popup shows listing name, category, type, and verification status
 5. Point to the pins for Gigantes Islands (further offshore)
 6. Refer to the map legend — color-coded by category
 
 **Talking points:**
 - "Every listing is on the map. The LGU can see at a glance where services are concentrated."
-- "Notice the gap — most work spots are clustered in town. Nothing out near the islands."
+- "Notice the gap — there are only 3 work spots, and just one is out in the Gigantes Islands."
 - "This map view helps the LGU plan: where should the next co-working space go?"
 
 ---
@@ -139,7 +139,8 @@ If the demo environment fails:
 | Failure | Fallback |
 |---|---|
 | Docker not running | Use screenshots — see `docs/screenshots/` (to be added before demo) |
-| OpenAI API fails | AI Advisor falls back to structured placeholder response — demo still works |
+| Backend unreachable | Every screen shows an error, never sample numbers — run `docker compose up -d`, or use screenshots |
+| OpenAI API fails | AI Advisor falls back to built-in advice labelled "Sample advice" — demo still works |
 | Database empty | Run `docker compose exec backend python manage.py seed_demo_data` |
 | Score shows 0 | Run `POST /api/scores/recalculate/` via curl or Postman |
 | Frontend blank | Check `docker compose logs frontend` for build error |

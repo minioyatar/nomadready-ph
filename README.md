@@ -59,8 +59,19 @@ Required values to set in `.env`:
 
 ```
 DJANGO_SECRET_KEY=your-secret-key-here
-OPENAI_API_KEY=your-openai-key-here
 ```
+
+Set `OPENAI_API_KEY` to get AI-generated advice. Without it, the advisor shows built-in advice labelled "Sample advice".
+
+To use [OpenRouter](https://openrouter.ai) instead of OpenAI directly, set all three:
+
+```
+OPENAI_API_KEY=your-openrouter-key
+OPENAI_API_URL=https://openrouter.ai/api/v1
+OPENAI_MODEL=openai/gpt-4o-mini
+```
+
+After changing `.env`, run `docker compose up -d` so the backend picks it up.
 
 All other values in `.env.example` work for local development without changes.
 Never commit `.env` to git.
