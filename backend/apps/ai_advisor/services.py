@@ -79,7 +79,7 @@ _EXPECTED_DATA = [
     ("service", "safety notes", lambda d: d.get("has_safety_notes")),
     ("transport", "main access route from Iloilo City", lambda d: d.get("route_from_iloilo")),
     ("transport", "port or terminal", lambda d: d.get("is_port")),
-    ("transport", "local transport", lambda d: d.get("local_transport")),
+    ("transport", "local transport details", lambda d: d.get("local_transport")),
     ("transport", "transport schedules or fares", lambda d: d.get("schedule_available")),
     ("transport", "travel time", lambda d: d.get("travel_time_hours") is not None),
     ("attraction", "island hopping or beach activity", lambda d: d.get("island_hopping")),
@@ -94,7 +94,11 @@ _EXPECTED_DATA = [
 
 
 def _missing_data(listings: list[Listing]) -> list[str]:
-    """Name the scoring inputs that no verified listing provides."""
+    """Name the scoring inputs that verified listings do not confirm.
+
+    That covers values recorded as ``False`` as well as absent ones, so the
+    prompt calls them unconfirmed rather than nonexistent.
+    """
     details = {category: [] for category in Listing.Category.values}
     for listing in listings:
         details[listing.category].append(listing.details)
@@ -162,8 +166,9 @@ def _build_prompt(destination: Destination, snapshot: ScoreSnapshot) -> str:
         "nothing else - no markdown, no code fences, no commentary before or "
         "after. Use only the facts given below. Do not invent places, "
         "counts or other data, and do not modify the numeric score. Mention the "
-        "most important missing data listed below inside the summary or "
-        "weaknesses field, and do not describe anything else as missing. "
+        "most important unconfirmed data listed below inside the summary or "
+        "weaknesses field. Say it is not yet confirmed, not that it does not "
+        "exist, and do not describe anything else as missing. "
         "Provide exactly three items in recommendations, each with an "
         f"affected_category copied from this list: {'; '.join(CATEGORY_NAMES.values())}.\n\n"
         f"Required JSON schema:\n{schema}\n\n"
@@ -174,7 +179,7 @@ def _build_prompt(destination: Destination, snapshot: ScoreSnapshot) -> str:
         f"Weakest: {snapshot.weakest_category}\n"
         f"Top gaps: {', '.join(snapshot.top_gaps)}\n"
         f"Verified listings: {verified_summary}\n"
-        f"Missing data (not recorded or not yet verified): {'; '.join(missing) or 'none identified'}"
+        f"Unconfirmed data (no verified listing confirms it yet): {'; '.join(missing) or 'none identified'}"
     )
     return prompt
 

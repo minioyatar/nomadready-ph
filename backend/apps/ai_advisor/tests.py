@@ -275,7 +275,7 @@ class AIAdvisorModelResponseTest(TestCase):
         for category, label in Listing.Category.choices:
             self.assertIn(f"{label}: {verified.filter(category=category).count()}", prompt)
         self.assertIn(
-            "Missing data (not recorded or not yet verified): Wi-Fi speed for 1 of 3 work spots; ", prompt
+            "Unconfirmed data (no verified listing confirms it yet): Wi-Fi speed for 1 of 3 work spots; ", prompt
         )
 
     def test_missing_text_is_filled_from_the_scores(self):
@@ -344,17 +344,36 @@ class MissingDataTest(TestCase):
             "desk, kitchen or laundry access at accommodations",  # accommodation: 70
             "laundry or grocery service",  # safety: 75
             "safety notes",
-            "local transport",  # transport: 70
+            "local transport details",  # transport: 70
             "travel time",
         ])
 
-    def test_empty_destination(self):
-        missing = services._missing_data([])
-        for item in ("verified work spots", "verified accommodations", "clinic or hospital", "travel time"):
-            self.assertIn(item, missing)
+    def test_empty_destination_lists_every_expected_item(self):
+        self.assertEqual(services._missing_data([]), [
+            "verified work spots",
+            "verified accommodations",
+            "monthly rates",
+            "accommodation Wi-Fi",
+            "desk, kitchen or laundry access at accommodations",
+            "clinic or hospital",
+            "police or emergency contact",
+            "pharmacy",
+            "ATM",
+            "laundry or grocery service",
+            "safety notes",
+            "main access route from Iloilo City",
+            "port or terminal",
+            "local transport details",
+            "transport schedules or fares",
+            "travel time",
+            "island hopping or beach activity",
+            "tour operator",
+            "food, culture, nature or wellness activity",
+            "event or community activity",
+        ])
 
     def test_complete_data_scores_100_and_reports_nothing_missing(self):
-        # Fails if the list of expected data drifts from the scoring rules.
+        # Fails if an expected item no longer matches what scoring accepts.
         destination = Destination.objects.create(name="Full", province="P", municipality="M")
         complete = {
             "work_spot": [{
