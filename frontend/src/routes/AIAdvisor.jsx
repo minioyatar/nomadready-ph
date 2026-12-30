@@ -66,6 +66,7 @@ export default function AIAdvisor() {
   const [aiLoading, setAiLoading] = useState(false);
   const [error, setError]       = useState(null);
   const [aiData, setAiData]     = useState(null);
+  const [aiError, setAiError]   = useState(null);
 
   const headerRef = useRef(null);
   const panelRef  = useRef(null);
@@ -122,33 +123,18 @@ export default function AIAdvisor() {
     // value here would generate advice labelled for the wrong place if the API ever
     // returns a different destination or omits the field entirely.
     if (!snapshot.destination_name) {
-      setError('Destination name is missing from the score snapshot. Please refresh and try again.');
+      setAiError('Destination name is missing from the score snapshot. Please refresh and try again.');
       return;
     }
 
     setAiLoading(true);
     setAiData(null);
+    setAiError(null);
     try {
-      const payload = {
-        destination_name: snapshot.destination_name,
-        overall_score: snapshot.overall_score,
-        score_label: snapshot.score_label,
-        category_scores: snapshot.category_scores || {
-          internet_work: snapshot.internet_work_score,
-          accommodation: snapshot.accommodation_score,
-          safety_services: snapshot.safety_services_score,
-          transport: snapshot.transport_score,
-          tourism_lifestyle: snapshot.tourism_lifestyle_score,
-        },
-        strongest_category: snapshot.strongest_category,
-        weakest_category: snapshot.weakest_category,
-        top_gaps: snapshot.top_gaps,
-      };
-
-      const res = await generateAIAdvice(payload);
+      const res = await generateAIAdvice({ destination_name: snapshot.destination_name });
       setAiData(res);
     } catch (err) {
-      setError(err?.message || 'AI generation failed');
+      setAiError(err?.message || 'AI generation failed');
     } finally {
       setAiLoading(false);
     }
@@ -159,7 +145,7 @@ export default function AIAdvisor() {
       <div className="db-main">
         {loading ? (
           <AdvisorSkeleton />
-        ) : error && !snapshot ? (
+        ) : error ? (
           <div style={{ padding: 24 }}>
             <ErrorMessage message={error} />
           </div>
@@ -180,6 +166,12 @@ export default function AIAdvisor() {
                 aiData={aiData}
               />
             </div>
+
+            {aiError && (
+              <div style={{ marginTop: 20 }}>
+                <ErrorMessage message={aiError} />
+              </div>
+            )}
 
             {/* Recommendation cards — shown after AI data loads */}
             {aiLoading && (

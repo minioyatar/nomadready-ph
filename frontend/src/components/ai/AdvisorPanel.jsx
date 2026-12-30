@@ -1,5 +1,6 @@
 import Card from '../ui/Card';
 import Button from '../ui/Button';
+import SampleAdviceTag from './SampleAdviceTag';
 import { formatScore } from '../../lib/formatters';
 
 function SparkleIcon() {
@@ -88,7 +89,7 @@ export default function AdvisorPanel({ snapshot, onGenerate, generating, aiData 
               variant="accent"
               icon={!generating ? <SparkleIcon /> : null}
             >
-              {generating ? 'Generating' : aiData ? 'Regenerate' : 'Generate AI Recommendations'}
+              {generating ? 'Generating' : aiData ? 'Refresh Recommendations' : 'Generate AI Recommendations'}
             </Button>
           </div>
         </div>
@@ -98,6 +99,7 @@ export default function AdvisorPanel({ snapshot, onGenerate, generating, aiData 
             <div className="section-title" style={{ fontSize: 14, marginBottom: 8 }}>
               <SparkleIcon />
               AI Preview
+              <SampleAdviceTag advice={aiData} />
             </div>
             <p style={{ fontSize: 13.5, lineHeight: 1.6, color: 'var(--text-muted)', margin: 0 }}>
               {aiData.summary ?? aiData.excerpt ?? 'AI recommendations ready.'}

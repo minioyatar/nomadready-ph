@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from "react";
 import ScoreCard, { ScoreCardSummary } from "../components/dashboard/ScoreCard";
 import TopGapsCard from "../components/dashboard/TopGapsCard";
 import KeyMetricsCard from "../components/dashboard/KeyMetricsCard";
+import SampleAdviceTag from "../components/ai/SampleAdviceTag";
 import Header from "../components/layout/Header";
 import ErrorMessage from "../components/ui/ErrorMessage";
 import * as api from "../services/api";
@@ -68,7 +69,7 @@ function DashboardSkeleton() {
           ))}
         </div>
 
-        {/* Right column skeleton: AI Suggestions + Overall Score */}
+        {/* Right column skeleton: AI Recommendations + Overall Score */}
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <div style={{ background: "#fff", border: "1px solid #E2E8F0", borderRadius: 12, padding: 20, flex: 1 }}>
             <Skeleton width="50%" height={14} style={{ marginBottom: 12 }} />
@@ -105,17 +106,25 @@ function DashboardSkeleton() {
   );
 }
 
-// ─── AI Suggestions ───────────────────────────────────────────────────────────
+// ─── AI Recommendations ───────────────────────────────────────────────────────────
 
-const TAG_COLORS = {
-  "Internet":   { bg: "#FFF7ED", color: "#EA580C" },
-  "Accom.":     { bg: "#CCFBF1", color: "#0F766E" },
-  "Transport":  { bg: "#E0F2FE", color: "#0369A1" },
-  "Work spots": { bg: "#CCFBF1", color: "#0D9488" },
-  "Tourism":    { bg: "#D1FAE5", color: "#059669" },
+const PRIORITY_TAGS = {
+  high:   { label: "High priority",   bg: "#FFF7ED", color: "#C2410C" },
+  medium: { label: "Medium priority", bg: "#E0F2FE", color: "#0369A1" },
+  low:    { label: "Low priority",    bg: "#F1F5F9", color: "#475569" },
 };
 
-function AISuggestionsPanel({ suggestions = [] }) {
+// A constant, so the panel's animation effect does not rerun on every render.
+const NO_RECOMMENDATIONS = [];
+
+const EMPTY_MESSAGES = {
+  loading: "Generating recommendations…",
+  error: "AI recommendations are unavailable right now.",
+  ready: "No recommendations for this score yet.",
+};
+
+function AIRecommendationsPanel({ advice, status }) {
+  const recommendations = advice?.recommendations ?? NO_RECOMMENDATIONS;
   const itemRefs = useRef([]);
   const timers   = useRef([]);
 
@@ -126,7 +135,7 @@ function AISuggestionsPanel({ suggestions = [] }) {
       r.style.transform = "translateX(10px)";
       r.style.transition = "none";
     });
-    suggestions.forEach((_, i) => {
+    recommendations.forEach((_, i) => {
       timers.current.push(setTimeout(() => {
         const r = itemRefs.current[i];
         if (!r) return;
@@ -136,7 +145,7 @@ function AISuggestionsPanel({ suggestions = [] }) {
       }, 500 + i * 90));
     });
     return () => timers.current.forEach(clearTimeout);
-  }, [suggestions]);
+  }, [recommendations]);
 
   return (
     <div
@@ -151,7 +160,7 @@ function AISuggestionsPanel({ suggestions = [] }) {
         minHeight: 0,
       }}
     >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 14 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <div style={{
             width: 28, height: 28, borderRadius: 8,
@@ -162,18 +171,19 @@ function AISuggestionsPanel({ suggestions = [] }) {
               <path d="m12 3.6 2.5 5.1 5.6.8-4.05 3.95.96 5.6L12 16.4l-5 2.65.96-5.6L3.9 9.5l5.6-.8z"/>
             </svg>
           </div>
-          <span style={{ fontWeight: 500, color: "#0F172A", fontSize: 14 }}>AI Suggestions</span>
+          <span style={{ fontWeight: 500, color: "#0F172A", fontSize: 14 }}>AI Recommendations</span>
+          <SampleAdviceTag advice={advice} />
         </div>
         <span style={{
           background: "#CCFBF1", color: "#0F766E",
-          fontSize: 10, padding: "2px 8px", borderRadius: 10, fontWeight: 600,
+          fontSize: 10, padding: "2px 8px", borderRadius: 10, fontWeight: 600, whiteSpace: "nowrap",
           animation: "badgePop 0.4s cubic-bezier(0.34,1.7,0.64,1) 0.4s both",
         }}>
-          {suggestions.length} new
+          {recommendations.length} action{recommendations.length !== 1 ? "s" : ""}
         </span>
       </div>
 
-      {suggestions.length === 0 ? (
+      {recommendations.length === 0 ? (
         <div
           style={{
             flex: 1,
@@ -195,16 +205,13 @@ function AISuggestionsPanel({ suggestions = [] }) {
             </svg>
           </div>
           <p style={{ margin: 0, fontSize: 12, color: "#918A7E", lineHeight: 1.5 }}>
-            No suggestions right now.<br />Check back after your next score update.
+            {EMPTY_MESSAGES[status]}
           </p>
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 10, overflowY: "auto" }}>
-          {suggestions.map((s, i) => {
-            // Support both the original static shape (text/tag) and the AI response shape (title/priority).
-            const text = s.text ?? s.title ?? "";
-            const tag = s.tag ?? s.priority ?? "";
-            const accent = TAG_COLORS[tag] || { bg: "#f0ece6", color: "#888" };
+          {recommendations.map((rec, i) => {
+            const tag = PRIORITY_TAGS[rec.priority];
             return (
               <div
                 key={i}
@@ -226,15 +233,15 @@ function AISuggestionsPanel({ suggestions = [] }) {
                   onMouseEnter={(e) => e.currentTarget.style.borderColor = "#0D9488"}
                   onMouseLeave={(e) => e.currentTarget.style.borderColor = "#E2E8F0"}
                 >
-                  <p style={{ margin: 0, fontSize: 12, color: "#555", lineHeight: 1.5 }}>{text}</p>
+                  <p style={{ margin: 0, fontSize: 12, color: "#555", lineHeight: 1.5 }}>{rec.title}</p>
                   {tag && (
                     <span style={{
                       alignSelf: "flex-start",
                       fontSize: 10, fontWeight: 600,
                       padding: "2px 7px", borderRadius: 6,
-                      background: accent.bg, color: accent.color,
+                      background: tag.bg, color: tag.color,
                     }}>
-                      {tag}
+                      {tag.label}
                     </span>
                   )}
                 </div>
@@ -260,9 +267,9 @@ export default function Dashboard() {
   const [snapshot, setSnapshot] = useState(null);
   const [loading, setLoading]   = useState(true);
   const [error, setError]       = useState(null);
-  const [aiSuggestions, setAISuggestions] = useState([]);
-  const [listings, setListings] = useState([]);
-  const [loadingListings, setLoadingListings] = useState(true);
+  const [advice, setAdvice]     = useState(null);
+  const [aiStatus, setAiStatus] = useState("loading");
+  const [listings, setListings] = useState(null);
 
   const headerRef = useRef(null);
   const gridRef   = useRef(null);
@@ -276,38 +283,21 @@ export default function Dashboard() {
     setLoading(true);
     api.getCurrentScore()
       .then((data) => {
-        if (mounted) {
-          setSnapshot(data || null);
-          // After snapshot, also fetch AI suggestions (demo fallback works)
-          api.generateAIAdvice({ destination_name: data?.destination_name }).then((ai) => {
+        if (!mounted) return;
+        setSnapshot(data);
+        setLoading(false);
+        api.generateAIAdvice({ destination_name: data.destination_name })
+          .then((ai) => {
             if (!mounted) return;
-            // If the AI response is a demo/mock, treat as no suggestions so the card stays empty
-            if (ai && ai._mock) {
-              setAISuggestions([]);
-            } else {
-              setAISuggestions(ai?.suggestions ?? []);
-            }
-          }).catch(() => {
-            if (mounted) setAISuggestions([]);
-          });
-          // Fetch listings to compute key metrics (backend may return actual listings)
-          setLoadingListings(true);
-          api.getListings().then((ls) => {
-            if (!mounted) return;
-            // Normalize to array
-            const arr = Array.isArray(ls) ? ls : [];
-            setListings(arr);
-            setLoadingListings(false);
-          }).catch(() => {
-            if (mounted) {
-              setListings([]);
-              setLoadingListings(false);
-            }
-          });
-          setLoading(false);
-        }
+            setAdvice(ai);
+            setAiStatus("ready");
+          })
+          .catch(() => { if (mounted) setAiStatus("error"); });
       })
-      .catch(() => { if (mounted) { setError("Failed to load dashboard data"); setLoading(false); } });
+      .catch((err) => { if (mounted) { setError(err.message); setLoading(false); } });
+    api.getListings()
+      .then((data) => { if (mounted) setListings(data); })
+      .catch(() => { if (mounted) setListings(null); });
     return () => { mounted = false; timers.current.forEach(clearTimeout); };
   }, []);
 
@@ -333,35 +323,21 @@ export default function Dashboard() {
     return () => timers.current.forEach(clearTimeout);
   }, [loading, error]);
 
+  // null means the listings could not be loaded, which is not the same as zero.
+  const countVerified = (category) =>
+    listings === null
+      ? "—"
+      : listings.filter((l) => l.category === category && l.verification_status === "lgu_verified").length;
+
   const metrics = [
-    { label: "Verified work spots", value: (() => {
-        if (loadingListings) return "—";
-        if (listings?.length) {
-          return listings.filter((l) => {
-            const cat = (l.category || "").toString().toLowerCase();
-            const verified = (l.verification_status || "").toString().toLowerCase() === 'lgu_verified' || l.lgu_verified === true;
-            return verified && (cat.includes('work') || cat.includes('cowork') || cat.includes('cafe'));
-          }).length;
-        }
-        return snapshot?.metrics?.work_spots ?? "—";
-      })(), icon: "wifi" },
-    { label: "Long-stay places",    value: (() => {
-        if (loadingListings) return "—";
-        if (listings?.length) {
-          return listings.filter((l) => {
-            const cat = (l.category || "").toString().toLowerCase();
-            const verified = (l.verification_status || "").toString().toLowerCase() === 'lgu_verified' || l.lgu_verified === true;
-            return verified && (cat.includes('accomm') || cat.includes('long') || cat.includes('homestay'));
-          }).length;
-        }
-        return snapshot?.metrics?.long_stay   ?? "—";
-      })(), icon: "home" },
+    { label: "Verified work spots", value: countVerified("work_spot"), icon: "wifi" },
+    { label: "Long-stay places", value: countVerified("accommodation"), icon: "home" },
   ];
 
   return (
     <div style={{ maxWidth: 1400, margin: "0 auto", padding: "8px 0" }}>
       <style>{`
-        /* 2-column: ScoreCard (left) | right column (AI Suggestions + Overall Score) */
+        /* 2-column: ScoreCard (left) | right column (AI Recommendations + Overall Score) */
         .db-grid {
           display: grid;
           grid-template-columns: 2fr 1fr;
@@ -397,18 +373,18 @@ export default function Dashboard() {
               <KeyMetricsCard metrics={metrics} />
             </div>
 
-            {/* Row 2: ScoreCard (left) | AI Suggestions (right) */}
+            {/* Row 2: ScoreCard (left) | AI Recommendations (right) */}
             <div ref={gridRef} style={{ opacity: 0, transform: "translateY(16px)" }}>
               <div className="db-grid">
                 {/* Left: ScoreCard — hide the built-in overall score summary */}
                 <ScoreCard snapshot={snapshot} hideOverallScore />
 
-                {/* Right: AI Suggestions + Overall Score */}
+                {/* Right: AI Recommendations + Overall Score */}
                 <div className="db-right-col">
-                  <AISuggestionsPanel suggestions={aiSuggestions} />
+                  <AIRecommendationsPanel advice={advice} status={aiStatus} />
                   <ScoreCardSummary
-                    overallScore={snapshot?.overall_score ?? snapshot?.overall ?? "—"}
-                    scoreLabel={snapshot?.score_label ?? ""}
+                    overallScore={Math.round(Number(snapshot.overall_score))}
+                    scoreLabel={snapshot.score_label}
                   />
                 </div>
               </div>
@@ -416,7 +392,7 @@ export default function Dashboard() {
 
             {/* Row 3: Top Gaps */}
             <div ref={gapsRef} style={{ opacity: 0, transform: "translateY(16px)", marginTop: 20 }}>
-              <TopGapsCard topGaps={snapshot?.top_gaps || []} />
+              <TopGapsCard topGaps={snapshot.top_gaps} />
             </div>
           </>
         )}
