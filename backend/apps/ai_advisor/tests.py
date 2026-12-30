@@ -12,6 +12,7 @@ from openai import BadRequestError, OpenAIError, UnprocessableEntityError
 from apps.ai_advisor import services
 from apps.ai_advisor.models import AIRecommendation
 from apps.destinations.models import Destination
+from apps.listings.models import Listing
 from apps.scoring.models import ScoreSnapshot
 from apps.scoring.services import calculate_destination_score
 
@@ -259,6 +260,22 @@ class AIAdvisorModelResponseTest(TestCase):
             "Tourism & Lifestyle Appeal: 100",
             prompt,
         )
+
+    def test_prompt_counts_verified_listings_per_category(self):
+        # Given only the total, a live model called all 19 accommodations.
+        Listing.objects.create(
+            destination=self.destination, name="Draft cafe", category="work_spot",
+            verification_status="draft", details={"wifi_speed_mbps": 50},
+        )
+        self._reply_recs([_rec()])
+        self._post()
+        prompt = self.create.call_args.kwargs["messages"][1]["content"]
+        verified = Listing.objects.filter(verification_status="lgu_verified")
+        self.assertIn(f"{verified.count()} in total across all categories (", prompt)
+        for category, label in Listing.Category.choices:
+            self.assertIn(f"{label}: {verified.filter(category=category).count()}", prompt)
+        self.assertIn("2 of 3 work spots publish their Wi-Fi speed", prompt)
+        self.assertIn("Missing data: none recorded", prompt)
 
     def test_missing_text_is_filled_from_the_scores(self):
         self._reply({"recommendations": [_rec()]})
