@@ -61,7 +61,7 @@ Required values to set in `.env`:
 DJANGO_SECRET_KEY=your-secret-key-here
 ```
 
-Set `OPENAI_API_KEY` to get AI-generated advice. Without it, the advisor shows built-in placeholder advice.
+Set `OPENAI_API_KEY` to get AI-generated advice. Without it, the advisor shows built-in advice labelled "Sample advice".
 
 All other values in `.env.example` work for local development without changes.
 Never commit `.env` to git.

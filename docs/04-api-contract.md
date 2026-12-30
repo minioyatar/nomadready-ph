@@ -56,6 +56,7 @@ Send `destination_id` or `destination_name`. Returns 400 if neither is given and
 
 ```json
 {
+  "source": "ai | placeholder",
   "summary": "string",
   "strengths": ["string"],
   "weaknesses": ["string"],
@@ -71,4 +72,4 @@ Send `destination_id` or `destination_name`. Returns 400 if neither is given and
 }
 ```
 
-There are always exactly three recommendations. AI advice is saved per snapshot and reused; recalculate the score to get new advice. If the AI provider is missing or fails, the same shape is returned with placeholder advice and status 200.
+There are always exactly three recommendations. AI advice is saved per snapshot and reused; recalculate the score to get new advice. If the AI provider is missing or fails, the same shape is returned with `source` set to `placeholder` and status 200, and the screens label it "Sample advice".

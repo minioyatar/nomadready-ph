@@ -140,7 +140,7 @@ If the demo environment fails:
 |---|---|
 | Docker not running | Use screenshots — see `docs/screenshots/` (to be added before demo) |
 | Backend unreachable | Every screen shows an error, never sample numbers — run `docker compose up -d`, or use screenshots |
-| OpenAI API fails | AI Advisor falls back to structured placeholder response — demo still works |
+| OpenAI API fails | AI Advisor falls back to built-in advice labelled "Sample advice" — demo still works |
 | Database empty | Run `docker compose exec backend python manage.py seed_demo_data` |
 | Score shows 0 | Run `POST /api/scores/recalculate/` via curl or Postman |
 | Frontend blank | Check `docker compose logs frontend` for build error |
