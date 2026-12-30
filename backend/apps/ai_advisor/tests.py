@@ -249,12 +249,23 @@ class AIAdvisorModelResponseTest(TestCase):
             ["Long-Stay Accommodation", "Internet & Work Readiness", "Transport & Access"],
         )
 
-    def test_prompt_uses_full_category_names(self):
+    def test_prompt_has_every_category_score(self):
         self._reply_recs([_rec()])
         self._post()
         prompt = self.create.call_args.kwargs["messages"][1]["content"]
-        for name in services.CATEGORY_NAMES.values():
-            self.assertIn(f"{name}: ", prompt)
+        self.assertIn(
+            "Internet & Work Readiness: 45, Long-Stay Accommodation: 70, "
+            "Safety & Essential Services: 75, Transport & Access: 70, "
+            "Tourism & Lifestyle Appeal: 100",
+            prompt,
+        )
+
+    def test_missing_text_is_filled_from_the_scores(self):
+        self._reply({"recommendations": [_rec()]})
+        data = self._post()
+        self.assertIn("Internet & Work Readiness, at 45 out of 100", data["summary"])
+        self.assertIn("Tourism & Lifestyle Appeal (score: 100)", data["strengths"])
+        self.assertEqual(data["weaknesses"], ["Internet & Work Readiness (score: 45) — needs improvement"])
 
     def test_retry_shares_the_time_limit(self):
         error = UnprocessableEntityError("no", response=mock.MagicMock(status_code=422), body=None)
@@ -301,6 +312,37 @@ class AIAdvisorModelResponseTest(TestCase):
             services.generate_readiness_advice(other.id, snapshot.id)
 
 
+class PlaceholderAdviceTest(SimpleTestCase):
+    """Built-in advice may only state what the snapshot says."""
+
+    def _advice(self, *scores, top_gaps=()):
+        snapshot = ScoreSnapshot(
+            overall_score=50,
+            score_label="Emerging Destination",
+            top_gaps=list(top_gaps),
+            **dict(zip(services.CATEGORY_NAMES, scores)),
+        )
+        return services._placeholder_advice(Destination(name="Carles"), snapshot)
+
+    def test_recommends_lowest_categories_with_their_scores(self):
+        advice = self._advice(80, 30, 75, 40, 100, top_gaps=["Long\u2011Stay Accommodation low (30)", "Transport & Access low (40)"])
+        self.assertEqual(
+            [(rec["affected_category"], rec["priority"]) for rec in advice["recommendations"]],
+            [
+                ("Long-Stay Accommodation", "high"),
+                ("Transport & Access", "high"),
+                ("Safety & Essential Services", "medium"),
+            ],
+        )
+        self.assertIn("scores 30 out of 100", advice["recommendations"][0]["reason"])
+
+    def test_names_no_places_and_claims_no_strength_at_zero(self):
+        advice = self._advice(0, 0, 0, 0, 0)
+        self.assertNotRegex(json.dumps(advice["recommendations"]), "Carles|Gigantes|Iloilo")
+        self.assertNotIn("excels", advice["summary"])
+        self.assertEqual(advice["strengths"], ["No strong categories identified."])
+
+
 class AIProviderSettingsTest(SimpleTestCase):
     @override_settings(**NO_PROVIDER)
     def test_no_provider(self):
@@ -308,7 +350,10 @@ class AIProviderSettingsTest(SimpleTestCase):
 
     @override_settings(OPENAI_API_KEY="test-key", OPENAI_API_URL="", OPENAI_MODEL="")
     def test_key_only_uses_hosted_openai(self):
-        self.assertEqual(services._get_client().base_url.host, "api.openai.com")
+        client = services._get_client()
+        self.assertEqual(client.base_url.host, "api.openai.com")
+        # Together these keep the page from waiting past the time limit.
+        self.assertEqual((client.timeout, client.max_retries), (20, 0))
         self.assertEqual(services._get_model_name(), "gpt-4o-mini")
 
     @override_settings(OPENAI_API_KEY="", OPENAI_API_URL="http://ollama:11434/", OPENAI_MODEL="")
