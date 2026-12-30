@@ -160,7 +160,7 @@ function AIRecommendationsPanel({ advice, status }) {
         minHeight: 0,
       }}
     >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 14 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <div style={{
             width: 28, height: 28, borderRadius: 8,
@@ -176,7 +176,7 @@ function AIRecommendationsPanel({ advice, status }) {
         </div>
         <span style={{
           background: "#CCFBF1", color: "#0F766E",
-          fontSize: 10, padding: "2px 8px", borderRadius: 10, fontWeight: 600,
+          fontSize: 10, padding: "2px 8px", borderRadius: 10, fontWeight: 600, whiteSpace: "nowrap",
           animation: "badgePop 0.4s cubic-bezier(0.34,1.7,0.64,1) 0.4s both",
         }}>
           {recommendations.length} action{recommendations.length !== 1 ? "s" : ""}
