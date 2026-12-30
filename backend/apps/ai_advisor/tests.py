@@ -7,7 +7,7 @@ from django.core.management import call_command
 from django.db import DatabaseError
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
-from openai import OpenAIError
+from openai import BadRequestError, OpenAIError, UnprocessableEntityError
 
 from apps.ai_advisor import services
 from apps.ai_advisor.models import AIRecommendation
@@ -197,11 +197,73 @@ class AIAdvisorModelResponseTest(TestCase):
 
     def test_advice_is_returned_when_saving_fails(self):
         self._reply_recs([_rec(f"AI {i}") for i in range(3)])
+        real_create = AIRecommendation.objects.create
+        titles = []
+
+        def fail_on_second(**kwargs):
+            titles.append(kwargs["title"])
+            if len(titles) == 2:
+                raise DatabaseError("down")
+            return real_create(**kwargs)
+
         with mock.patch.object(
-            AIRecommendation.objects, "create", side_effect=DatabaseError("down")
+            AIRecommendation.objects, "create", side_effect=fail_on_second
         ), self.assertLogs(services.logger, "ERROR"):
             self.assertEqual(self._post()["summary"], "AI summary")
+        # The first row was written, so this also proves the rollback.
+        self.assertEqual(len(titles), 2)
         self.assertFalse(AIRecommendation.objects.exists())
+
+    def test_incomplete_saved_advice_is_replaced(self):
+        self._reply_recs([_rec(f"Old {i}") for i in range(3)])
+        self._post()
+        AIRecommendation.objects.get(title="Old 1").delete()
+        self._reply_recs([_rec(f"New {i}") for i in range(3)])
+        first = self._post()
+        self.assertEqual([r["title"] for r in first["recommendations"]], ["New 0", "New 1", "New 2"])
+        self.assertEqual(self._post(), first)
+        self.assertEqual(AIRecommendation.objects.count(), 3)
+
+    def test_source_says_where_advice_came_from(self):
+        self._reply_recs([])
+        with self.assertLogs(services.logger, "WARNING"):
+            self.assertEqual(self._post()["source"], "placeholder")
+        self._reply_recs([_rec()])
+        self.assertEqual(self._post()["source"], "ai")
+        self.assertEqual(self._post()["source"], "ai")  # saved
+
+    def test_padding_uses_lowest_uncovered_categories_and_names_no_places(self):
+        self._reply_recs([_rec()])
+        padding = self._post()["recommendations"][1:]
+        self.assertEqual(
+            [rec["affected_category"] for rec in padding],
+            ["Long-Stay Accommodation", "Transport & Access"],
+        )
+        self.assertNotRegex(json.dumps(padding), "Carles|Gigantes|Iloilo")
+
+    def test_retry_shares_the_time_limit(self):
+        error = UnprocessableEntityError("no", response=mock.MagicMock(status_code=422), body=None)
+        self._reply_recs([_rec()])
+        reply = self.create.return_value
+        self.create.side_effect = [error, reply]
+        with mock.patch.object(services, "time", **{"monotonic.side_effect": [100, 115]}):
+            self.assertEqual(self._post()["source"], "ai")
+        self.assertEqual(self.create.call_args.kwargs["timeout"], 5)
+
+    def test_no_retry_once_time_is_up(self):
+        self.create.side_effect = BadRequestError("no", response=mock.MagicMock(status_code=400), body=None)
+        with mock.patch.object(services, "time", **{"monotonic.side_effect": [100, 121]}), self.assertLogs(
+            services.logger, "ERROR"
+        ):
+            self.assertEqual(self._post()["source"], "placeholder")
+        self.assertEqual(self.create.call_count, 1)
+
+    def test_seed_command_leaves_saved_advice_alone(self):
+        self._reply_recs([_rec("Same title"), _rec("Same title"), _rec("Other")])
+        calculate_destination_score(self.destination.id)
+        for _ in range(2):
+            call_command("seed_ai_recommendations", verbosity=0)
+        self.assertEqual(AIRecommendation.objects.count(), 3)
 
     def test_seeded_rows_are_not_treated_as_saved_advice(self):
         self._reply_recs([])

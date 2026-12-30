@@ -25,10 +25,15 @@ class Command(BaseCommand):
         except ScoreSnapshot.DoesNotExist:
             raise CommandError('No ScoreSnapshot found for destination "Carles". Run scoring steps before seeding advice.')
         advice = generate_readiness_advice(destination.id, snapshot.id)
+        if advice["source"] == "ai":
+            # The service saves AI advice itself; only placeholder advice needs seeding.
+            self.stdout.write(self.style.SUCCESS("AI advice is available for this score; nothing to seed."))
+            return
         for rec in advice["recommendations"]:
             AIRecommendation.objects.update_or_create(
                 score_snapshot=snapshot,
                 title=rec["title"],
+                advice_context={},
                 defaults={
                     "destination": destination,
                     "affected_category": rec["affected_category"],

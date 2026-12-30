@@ -11,10 +11,11 @@ from typing import Dict, Any
 import json
 import logging
 import re
+import time
 
 from django.conf import settings
 from django.db import transaction
-from openai import BadRequestError, OpenAI
+from openai import BadRequestError, OpenAI, UnprocessableEntityError
 
 from apps.destinations.models import Destination
 from apps.listings.models import Listing
@@ -145,7 +146,6 @@ _DEMO_RECOMMENDATIONS: list[Dict[str, Any]] = [
         "affected_category": "Tourism & Lifestyle Appeal",
         "priority": "low",
         "reason": (
-            "Tourism & Lifestyle is already the strongest category. "
             "Carles can convert island tourism interest into long-stay nomad visits "
             "through targeted promotion."
         ),
@@ -157,47 +157,59 @@ _DEMO_RECOMMENDATIONS: list[Dict[str, Any]] = [
 ]
 
 
-def _placeholder_advice(destination: Destination, snapshot) -> Dict[str, Any]:
+CATEGORY_NAMES = {
+    "internet_work_score": "Internet & Work Readiness",
+    "accommodation_score": "Long-Stay Accommodation",
+    "safety_services_score": "Safety & Essential Services",
+    "transport_score": "Transport & Access",
+    "tourism_lifestyle_score": "Tourism & Lifestyle Appeal",
+}
+
+
+def _category_recommendations(snapshot: ScoreSnapshot) -> list[Dict[str, Any]]:
+    """Return one generic recommendation per category, lowest score first.
+
+    They state nothing beyond the snapshot's own scores, so they are safe to
+    show next to AI output. Categories listed as top gaps are high priority.
+    """
+    # Scoring writes "Long\u2011Stay" with a non-breaking hyphen.
+    gaps = {gap.split(" low (")[0].strip().replace("\u2011", "-") for gap in snapshot.top_gaps}
+    ranked = sorted(CATEGORY_NAMES.items(), key=lambda item: getattr(snapshot, item[0]))
+    return [
+        {
+            "title": f"Strengthen {name}",
+            "affected_category": name,
+            "priority": "high" if name in gaps else "medium",
+            "reason": (
+                f"{name} scores {getattr(snapshot, attr)} out of 100. Improving it "
+                "would help attract and retain digital nomads."
+            ),
+            "suggested_next_step": (
+                f"Conduct an LGU audit of existing {name.lower()} infrastructure "
+                "and identify quick wins that can be implemented within one quarter."
+            ),
+        }
+        for attr, name in ranked
+    ]
+
+
+def _placeholder_advice(destination: Destination, snapshot: ScoreSnapshot) -> Dict[str, Any]:
     """Return a deterministic placeholder that mirrors the required response shape.
 
     Used when OpenAI is unavailable. Always returns exactly 3 recommendations.
     """
     strengths: list[str] = []
     weaknesses: list[str] = []
-    category_map = {
-        "internet_work_score": "Internet & Work Readiness",
-        "accommodation_score": "Long-Stay Accommodation",
-        "safety_services_score": "Safety & Essential Services",
-        "transport_score": "Transport & Access",
-        "tourism_lifestyle_score": "Tourism & Lifestyle Appeal",
-    }
-    for attr, title in category_map.items():
-        score = getattr(snapshot, attr, 0)
+    for attr, title in CATEGORY_NAMES.items():
+        score = getattr(snapshot, attr)
         if score >= 70:
             strengths.append(f"{title} (score: {score})")
         elif score < 60:
             weaknesses.append(f"{title} (score: {score}) — needs improvement")
 
-    # Build recommendations from top_gaps first, using clean category names.
-    covered: set[str] = set()
-    recommendations: list[Dict[str, Any]] = []
-    for gap in getattr(snapshot, "top_gaps", []):
-        # Scoring writes "Long\u2011Stay" with a non-breaking hyphen.
-        clean_name = gap.split(" low (")[0].strip().replace("\u2011", "-")
-        covered.add(clean_name)
-        recommendations.append({
-            "title": f"Strengthen {clean_name}",
-            "affected_category": clean_name,
-            "priority": "high",
-            "reason": (
-                f"{clean_name} is the lowest-scoring category — a critical gap "
-                "for attracting and retaining digital nomads."
-            ),
-            "suggested_next_step": (
-                f"Conduct an LGU audit of existing {clean_name.lower()} infrastructure "
-                "and identify quick wins that can be implemented within one quarter."
-            ),
-        })
+    # Start with the top gaps.
+    recommendations = [rec for rec in _category_recommendations(snapshot) if rec["priority"] == "high"]
+    covered = {rec["affected_category"] for rec in recommendations}
 
     # Pad to exactly 3 using demo-ready presets not already covered.
     for preset in _DEMO_RECOMMENDATIONS:
@@ -216,6 +228,7 @@ def _placeholder_advice(destination: Destination, snapshot) -> Dict[str, Any]:
         "to attract and retain digital nomads long-term."
     )
     return {
+        "source": "placeholder",
         "summary": summary,
         "strengths": strengths or ["No strong categories identified."],
         "weaknesses": weaknesses or ["No weak categories identified."],
@@ -256,12 +269,14 @@ def _text_list(value: Any) -> list[str]:
     return [text for text in map(_text, items) if text]
 
 
-def _coerce_advice(data: Dict[str, Any], placeholder: Dict[str, Any]) -> Dict[str, Any] | None:
+def _coerce_advice(
+    data: Dict[str, Any], placeholder: Dict[str, Any], snapshot: ScoreSnapshot
+) -> Dict[str, Any] | None:
     """Normalize a parsed model response into the documented shape.
 
     Incomplete recommendations are dropped, unknown priorities become
-    ``medium``, and ``placeholder`` fills whatever is missing so there are
-    always exactly three recommendations. Returns ``None`` when the response
+    ``medium``, ``placeholder`` fills missing text, and generic category
+    recommendations pad the list to exactly three. Returns ``None`` when the response
     holds no usable recommendation at all.
     """
     raw_recs = data.get("recommendations")
@@ -287,10 +302,11 @@ def _coerce_advice(data: Dict[str, Any], placeholder: Dict[str, Any]) -> Dict[st
     # Prefer padding from categories the model did not already cover.
     covered = {rec["affected_category"].lower() for rec in recommendations}
     padding = sorted(
-        placeholder["recommendations"],
+        _category_recommendations(snapshot),
         key=lambda rec: rec["affected_category"].lower() in covered,
     )
     return {
+        "source": "ai",
         "summary": _text(data.get("summary")) or placeholder["summary"],
         "strengths": _text_list(data.get("strengths")) or placeholder["strengths"],
         "weaknesses": _text_list(data.get("weaknesses")) or placeholder["weaknesses"],
@@ -298,20 +314,24 @@ def _coerce_advice(data: Dict[str, Any], placeholder: Dict[str, Any]) -> Dict[st
     }
 
 
-def _load_saved_advice(snapshot: ScoreSnapshot) -> Dict[str, Any] | None:
-    """Return previously saved AI advice for ``snapshot``, if there is any.
+def _saved_rows(snapshot: ScoreSnapshot):
+    """Return the rows holding AI advice for ``snapshot``.
 
     Rows without ``advice_context`` (e.g. from ``seed_ai_recommendations``)
-    are not model output and are ignored.
+    are not model output and are left out.
     """
-    rows = list(
-        AIRecommendation.objects.filter(
-            score_snapshot=snapshot, advice_context__has_key="summary"
-        ).order_by("id")[:RECOMMENDATION_COUNT]
+    return AIRecommendation.objects.filter(
+        score_snapshot=snapshot, advice_context__has_key="summary"
     )
+
+
+def _load_saved_advice(snapshot: ScoreSnapshot) -> Dict[str, Any] | None:
+    """Return previously saved AI advice for ``snapshot``, if it is complete."""
+    rows = list(_saved_rows(snapshot).order_by("id")[:RECOMMENDATION_COUNT])
     if len(rows) < RECOMMENDATION_COUNT:
         return None
     return {
+        "source": "ai",
         **rows[0].advice_context,
         "recommendations": [
             {
@@ -337,6 +357,9 @@ def _save_advice(snapshot: ScoreSnapshot, advice: Dict[str, Any]) -> Dict[str, A
         saved = _load_saved_advice(snapshot)
         if saved:
             return saved
+        # Drop what is left of an incomplete set, e.g. after a row was deleted
+        # in the admin, so old and new advice are never mixed.
+        _saved_rows(snapshot).delete()
         for rec in advice["recommendations"]:
             AIRecommendation.objects.create(
                 destination_id=snapshot.destination_id,
@@ -365,13 +388,18 @@ def _request_advice(client: OpenAI, prompt: str) -> Dict[str, Any]:
         temperature=0.2,
         max_tokens=800,
     )
+    started = time.monotonic()
     try:
         response = client.chat.completions.create(
             response_format={"type": "json_object"}, **request_kwargs
         )
-    except BadRequestError:
+    except (BadRequestError, UnprocessableEntityError):
         # Some OpenAI-compatible servers reject the response_format argument.
-        response = client.chat.completions.create(**request_kwargs)
+        # Retry without it, within the same overall time limit.
+        remaining = REQUEST_TIMEOUT_SECONDS - (time.monotonic() - started)
+        if remaining <= 0:
+            raise
+        response = client.chat.completions.create(timeout=remaining, **request_kwargs)
 
     content = response.choices[0].message.content or ""
     parsed = json.loads(_extract_json_block(content))
@@ -405,7 +433,7 @@ def generate_readiness_advice(destination_id: int, score_snapshot_id: int | None
             return placeholder
         logger.info("AI advice request: destination=%s snapshot=%s", destination.id, snapshot.id)
         advice = _coerce_advice(
-            _request_advice(client, _build_prompt(destination, snapshot)), placeholder
+            _request_advice(client, _build_prompt(destination, snapshot)), placeholder, snapshot
         )
     except Exception:
         # The demo must keep working whatever the provider does.

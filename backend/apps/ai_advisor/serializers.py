@@ -34,6 +34,7 @@ class RecommendationSerializer(serializers.Serializer):
 
 
 class AIAdvisorResponseSerializer(serializers.Serializer):
+    source = serializers.ChoiceField(choices=["ai", "placeholder"])
     summary = serializers.CharField()
     strengths = serializers.ListField(child=serializers.CharField())
     weaknesses = serializers.ListField(child=serializers.CharField())
